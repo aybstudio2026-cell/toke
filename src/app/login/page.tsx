@@ -47,52 +47,45 @@ export default function TokeLoginPage() {
         .maybeSingle();
 
       if (profile?.is_active && profile.global_role === "SUPER_ADMIN") {
-        const { data: firstComplex } = await toke
-          .from("complexes")
-          .select("slug")
-          .eq("is_active", true)
-          .limit(1)
-          .maybeSingle();
-
-        router.push(`/${firstComplex?.slug || "demo-gol"}/panel`);
+        router.push("/admin");
         router.refresh();
         return;
       }
 
-      const [{ data: prodAccess }, { data: membership }] = await Promise.all([
-        pub
-          .from("user_product_access")
-          .select("is_active")
-          .eq("user_id", authData.user.id)
-          .eq("product_code", "toke")
-          .eq("is_active", true)
-          .maybeSingle(),
-        toke
-          .from("complex_members")
-          .select("complex_id")
-          .eq("user_id", authData.user.id)
-          .eq("is_active", true)
-          .limit(1)
-          .maybeSingle(),
-      ]);
+      // Si vino desde /registro y verificó correo desde otro dispositivo, asegurar complejo pendiente
+      const meta = (authData.user.user_metadata || {}) as Record<
+        string,
+        string
+      >;
+      if (meta.complex_name) {
+        await toke.rpc("register_pending_complex", {
+          p_complex_name: meta.complex_name,
+          p_city: meta.city || "Trujillo",
+          p_phone: meta.phone || null,
+        });
+      }
 
-      if (!prodAccess?.is_active || !membership?.complex_id) {
-        await toke.auth.signOut();
-        setError(
-          "Tu cuenta no tiene acceso activo a Toke. Contacta a A&B Studio."
-        );
-        setLoading(false);
+      const { data: statusRows } = await toke.rpc("get_my_complex_status");
+      const st = Array.isArray(statusRows) ? statusRows[0] : statusRows;
+
+      if (st?.complex_id && (!st.complex_active || !st.access_active)) {
+        router.push("/pendiente");
+        router.refresh();
         return;
       }
 
-      const { data: complex } = await toke
-        .from("complexes")
-        .select("slug")
-        .eq("id", membership.complex_id)
-        .maybeSingle();
+      if (st?.complex_active && st?.access_active && st?.slug) {
+        router.push(`/${st.slug}/panel`);
+        router.refresh();
+        return;
+      }
 
-      router.push(`/${complex?.slug || "demo-gol"}/panel`);
-      router.refresh();
+      await toke.auth.signOut();
+      setError(
+        "Tu cuenta no tiene acceso activo a Toke. Registra tu complejo o contacta a A&B Studio."
+      );
+      setLoading(false);
+      return;
     } catch {
       setError("Error de conexión. Intenta nuevamente.");
       setLoading(false);
@@ -197,6 +190,16 @@ export default function TokeLoginPage() {
               <Lock className="w-4 h-4 text-[#a3e635]" />
               {loading ? "Verificando..." : "Ingresar al panel"}
             </button>
+
+            <p className="text-center text-xs text-slate-500 pt-1">
+              ¿Aún no usas Toke?{" "}
+              <Link
+                href="/registro"
+                className="font-bold text-emerald-700 hover:underline"
+              >
+                Registra tu complejo gratis
+              </Link>
+            </p>
           </form>
         </div>
       </div>

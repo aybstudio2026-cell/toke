@@ -259,17 +259,13 @@ export default function TokeLandingClient() {
                 Probar Demo en vivo
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <a
-                href={waLink(
-                  "Hola A&B Studio, soy dueño de un complejo deportivo y quiero probar Toke 15 días gratis."
-                )}
-                target="_blank"
-                rel="noreferrer"
+              <Link
+                href="/registro"
                 className="px-6 py-3.5 rounded-xl text-sm font-bold bg-[#0e2b1e] hover:bg-[#163d2b] text-white border border-emerald-400/30 inline-flex items-center justify-center gap-2 transition"
               >
-                <MessageCircle className="w-4 h-4 text-[#a3e635]" />
-                Quiero Toke (15 días gratis)
-              </a>
+                <Zap className="w-4 h-4 text-[#a3e635]" />
+                Registrar mi complejo (15 días gratis)
+              </Link>
             </div>
 
             <div className="flex flex-wrap gap-x-5 gap-y-2 pt-2 text-xs text-emerald-200/85">

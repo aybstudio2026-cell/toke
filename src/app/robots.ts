@@ -11,6 +11,9 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/login",
+        "/admin",
+        "/pendiente",
+        "/auth/",
         "/*/panel",
         "/*/caja",
         "/*/config",
