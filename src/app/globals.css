@@ -1,26 +1,196 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f4f7f4;
+  --foreground: #071a12;
+  --pitch-night: #071a12;
+  --pitch-surface: #0e2b1e;
+  --turf-primary: #16a34a;
+  --turf-deep: #15803d;
+  --floodlight-lime: #a3e635;
+  --chalk-border: #dce5df;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #f4f7f4;
+  color: #071a12;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow-x: clip;
+}
+
+::selection {
+  background: #a3e635;
+  color: #071a12;
+}
+
+:focus-visible {
+  outline: 2px solid #16a34a;
+  outline-offset: 2px;
+}
+
+.toke-card {
+  background: #ffffff;
+  border: 1px solid #dce5df;
+  box-shadow: 0 2px 10px -4px rgba(7, 26, 18, 0.08);
+}
+
+.btn-toke-primary {
+  background: linear-gradient(135deg, #a3e635 0%, #22c55e 100%);
+  color: #071a12;
+  box-shadow: 0 4px 16px rgba(22, 163, 74, 0.28);
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-toke-primary:hover:not(:disabled) {
+  box-shadow: 0 6px 22px rgba(22, 163, 74, 0.38);
+  transform: translateY(-1px);
+}
+
+.btn-toke-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-toke-dark {
+  background: #071a12;
+  color: #ffffff;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.btn-toke-dark:hover:not(:disabled) {
+  background: #0e2b1e;
+}
+
+.btn-toke-dark:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-toke-secondary {
+  background: #ffffff;
+  border: 1px solid #dce5df;
+  color: #071a12;
+  transition: all 0.16s ease;
+}
+
+.btn-toke-secondary:hover:not(:disabled) {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+/* Animaciones del Splash Screen (Logo 5 Cinético) */
+@keyframes tokeBladeTopIn {
+  0% {
+    opacity: 0;
+    transform: translate(-56px, -12px) scaleX(0.45);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(3px, 0) scaleX(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scaleX(1);
+  }
+}
+
+@keyframes tokeBladeStemIn {
+  0% {
+    opacity: 0;
+    transform: translate(16px, -48px) scaleY(0.35);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-2px, 3px) scaleY(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scaleY(1);
+  }
+}
+
+@keyframes tokeShockRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  35% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes tokeWordIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+    letter-spacing: 0.42em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: 0.24em;
+  }
+}
+
+@keyframes tokeBarFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.toke-anim-top {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: tokeBladeTopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+
+.toke-anim-stem {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: tokeBladeStemIn 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.26s both;
+}
+
+.toke-anim-ring {
+  animation: tokeShockRing 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.44s both;
+}
+
+.toke-anim-word {
+  animation: tokeWordIn 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.52s both;
+}
+
+.toke-anim-bar {
+  transform-origin: left center;
+  animation: tokeBarFill 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.48s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

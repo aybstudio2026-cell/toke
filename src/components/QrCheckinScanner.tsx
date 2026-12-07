@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { Camera, CameraOff, RefreshCw } from "lucide-react";
+
+interface Props {
+  active: boolean;
+  onScan: (decodedText: string) => void;
+}
+
+export default function QrCheckinScanner({ active, onScan }: Props) {
+  const rawId = useId();
+  const containerId = `toke-qr-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const onScanRef = useRef(onScan);
+  const [status, setStatus] = useState<"starting" | "scanning" | "error">(
+    "starting"
+  );
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  useEffect(() => {
+    if (!active) return;
+
+    let cancelled = false;
+    let scannedOnce = false;
+    let scannerInstance: {
+      stop: () => Promise<void>;
+      clear: () => void;
+      isScanning?: boolean;
+    } | null = null;
+
+    async function startCamera() {
+      setStatus("starting");
+      setErrorMsg(null);
+
+      if (typeof window === "undefined") return;
+      if (!window.isSecureContext && window.location.hostname !== "localhost") {
+        setStatus("error");
+        setErrorMsg(
+          "La cámara requiere conexión segura (HTTPS). Si estás probando por IP local, usa la pestaña Código manual."
+        );
+        return;
+      }
+
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+        if (cancelled) return;
+
+        const qr = new Html5Qrcode(containerId, { verbose: false });
+        scannerInstance = qr;
+
+        await qr.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 220, height: 220 },
+            aspectRatio: 1,
+          },
+          (decodedText) => {
+            if (cancelled || scannedOnce) return;
+            scannedOnce = true;
+            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+              try {
+                navigator.vibrate(80);
+              } catch {
+                // ignore
+              }
+            }
+            qr.stop()
+              .catch(() => {})
+              .finally(() => {
+                try {
+                  qr.clear();
+                } catch {
+                  // ignore
+                }
+                onScanRef.current(decodedText);
+              });
+          },
+          () => {
+            // Frame sin QR detectado: comportamiento normal
+          }
+        );
+
+        if (!cancelled) {
+          setStatus("scanning");
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : String(err || "");
+        setStatus("error");
+        if (/NotAllowedError|Permission/i.test(msg)) {
+          setErrorMsg(
+            "Permiso de cámara denegado. Permite el acceso en tu navegador o usa la pestaña Código manual."
+          );
+        } else if (/NotFoundError|Requested device not found/i.test(msg)) {
+          setErrorMsg(
+            "No detectamos cámara disponible en este equipo. Usa la pestaña Código manual."
+          );
+        } else {
+          setErrorMsg(
+            "No se pudo iniciar la cámara. Verifica los permisos o ingresa el código TK- manualmente."
+          );
+        }
+      }
+    }
+
+    const t = setTimeout(() => {
+      void startCamera();
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      if (scannerInstance) {
+        const inst = scannerInstance;
+        scannerInstance = null;
+        inst
+          .stop()
+          .catch(() => {})
+          .finally(() => {
+            try {
+              inst.clear();
+            } catch {
+              // ignore
+            }
+          });
+      }
+    };
+  }, [active, containerId, retryKey]);
+
+  return (
+    <div className="space-y-2.5">
+      <div className="relative rounded-2xl overflow-hidden bg-[#071a12] border-2 border-emerald-500/30 min-h-[260px] flex items-center justify-center">
+        <div id={containerId} className="w-full" />
+
+        {status === "starting" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#071a12]/90 text-emerald-100 text-xs px-4 text-center">
+            <Camera className="w-7 h-7 text-[#a3e635] animate-pulse" />
+            <p className="font-semibold">Activando cámara trasera...</p>
+          </div>
+        )}
+
+        {status === "error" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#071a12] text-white text-xs px-5 text-center">
+            <CameraOff className="w-7 h-7 text-amber-400" />
+            <p className="text-emerald-100/90 leading-relaxed">{errorMsg}</p>
+            <button
+              type="button"
+              onClick={() => setRetryKey((k) => k + 1)}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0e2b1e] hover:bg-[#163d2b] border border-emerald-400/30 text-[#a3e635] inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Reintentar cámara
+            </button>
+          </div>
+        )}
+      </div>
+
+      {status === "scanning" && (
+        <p className="text-[11px] text-center text-slate-500">
+          Apunta la cámara al <strong>código QR</strong> del ticket del jugador.
+          Se detectará automáticamente.
+        </p>
+      )}
+    </div>
+  );
+}
