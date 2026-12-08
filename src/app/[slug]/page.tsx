@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createTokeServerClient } from "@/lib/supabase/server";
 import PublicBookingClient from "@/components/PublicBookingClient";
@@ -6,6 +7,34 @@ import type { Complex, Court, PriceRule } from "@/types/database";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const supabase = createTokeServerClient();
+  const { data } = await supabase
+    .from("complexes")
+    .select("name, city, district, description")
+    .eq("slug", slug)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!data) {
+    return { title: "Complejo deportivo" };
+  }
+
+  const place = [data.district, data.city].filter(Boolean).join(", ");
+  return {
+    title: `${data.name} — Reserva al toque`,
+    description:
+      data.description ||
+      `Reserva tu cancha en ${data.name}${place ? ` (${place})` : ""} al toque con Yape o Plin y ticket QR.`,
+    alternates: {
+      canonical: `/${slug}`,
+    },
+  };
 }
 
 async function ComplexBookingContent({

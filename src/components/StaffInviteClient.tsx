@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  LogOut,
   Mail,
+  RefreshCw,
   ShieldCheck,
   UserPlus,
 } from "lucide-react";
@@ -26,42 +30,32 @@ export default function StaffInviteClient({ token }: { token: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [info, setInfo] = useState<InviteInfo | null>(null);
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentEmail, setSentEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resentMsg, setResentMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     async function loadInvite() {
       try {
         const supabase = getTokeBrowserClient();
-        const { data } = await supabase.rpc("get_staff_invite_info", {
-          p_token: token,
-        });
+        const [{ data }, { data: authData }] = await Promise.all([
+          supabase.rpc("get_staff_invite_info", { p_token: token }),
+          supabase.auth.getUser(),
+        ]);
         const row = (Array.isArray(data) ? data[0] : data) as
           | InviteInfo
           | undefined;
-        if (active) setInfo(row || null);
-
-        // Si ya tiene sesión abierta y la invitación es válida, aceptarla directo
-        if (row?.is_valid) {
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
-          if (user && active) {
-            const { data: accData } = await supabase.rpc(
-              "accept_staff_invite",
-              { p_token: token }
-            );
-            const acc = Array.isArray(accData) ? accData[0] : accData;
-            if (acc?.slug) {
-              router.replace(`/${acc.slug}/panel`);
-              return;
-            }
-          }
+        if (active) {
+          setInfo(row || null);
+          setCurrentUserEmail(authData.user?.email || null);
         }
       } finally {
         if (active) setLoading(false);
@@ -71,7 +65,32 @@ export default function StaffInviteClient({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token, router]);
+  }, [token]);
+
+  async function handleAcceptWithCurrentSession() {
+    if (submitting || !info?.is_valid) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { data: accData, error: accErr } = await getTokeBrowserClient().rpc(
+        "accept_staff_invite",
+        { p_token: token }
+      );
+      if (accErr) throw accErr;
+      const acc = Array.isArray(accData) ? accData[0] : accData;
+      router.replace(`/${acc?.slug || info.complex_slug || "demo-gol"}/panel`);
+      router.refresh();
+    } catch {
+      setError("No se pudo activar la invitación. Pide un nuevo enlace.");
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSwitchAccount() {
+    await getTokeBrowserClient().auth.signOut();
+    setCurrentUserEmail(null);
+    setError(null);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -146,6 +165,26 @@ export default function StaffInviteClient({ token }: { token: string }) {
     }
   }
 
+  async function handleResend() {
+    if (!sentEmail || resending) return;
+    setResending(true);
+    setResentMsg(null);
+    try {
+      const { error: reErr } = await getTokeBrowserClient().auth.resend({
+        type: "signup",
+        email: sentEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      setResentMsg(
+        reErr
+          ? "Espera 1 minuto antes de reenviar otro correo."
+          : "Correo reenviado. Revisa también Spam o Promociones."
+      );
+    } finally {
+      setResending(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f4f7f4] text-slate-500 flex items-center justify-center text-sm font-mono">
@@ -207,13 +246,78 @@ export default function StaffInviteClient({ token }: { token: string }) {
             <h2 className="text-base font-extrabold">¡Revisa tu correo!</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Enviamos un enlace de confirmación a{" "}
-              <strong className="font-mono">{sentEmail}</strong>. Al tocar{" "}
-              <strong>Confirmar mi correo</strong> entrarás automáticamente al
-              panel de <strong>{info.complex_name}</strong>.
+              <strong className="font-mono break-all">{sentEmail}</strong>. Al
+              tocar <strong>Confirmar mi correo</strong> entrarás
+              automáticamente al panel de <strong>{info.complex_name}</strong>.
             </p>
             <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 inline-flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
               <span>Tu invitación quedó vinculada a tu correo.</span>
+            </div>
+            <button
+              type="button"
+              disabled={resending}
+              onClick={handleResend}
+              className="w-full py-2.5 rounded-xl text-xs font-bold btn-toke-secondary inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+              />
+              {resending ? "Reenviando..." : "Reenviar correo de confirmación"}
+            </button>
+            {resentMsg && (
+              <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                {resentMsg}
+              </p>
+            )}
+            <p className="text-xs text-slate-500">
+              ¿Ya confirmaste?{" "}
+              <Link
+                href="/login"
+                className="font-bold text-emerald-700 hover:underline"
+              >
+                Iniciar sesión
+              </Link>
+            </p>
+          </div>
+        ) : currentUserEmail ? (
+          <div className="toke-card rounded-3xl p-6 text-center space-y-4">
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Tienes sesión iniciada como{" "}
+              <strong className="font-mono text-[#071a12]">
+                {currentUserEmail}
+              </strong>
+              . Confirma si deseas aceptar esta invitación con esa cuenta o
+              cambiar de usuario.
+            </p>
+            {error && (
+              <p
+                role="alert"
+                className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"
+              >
+                {error}
+              </p>
+            )}
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleAcceptWithCurrentSession}
+                className="w-full py-3 rounded-xl text-xs font-black btn-toke-primary disabled:opacity-50"
+              >
+                {submitting
+                  ? "Activando acceso..."
+                  : `Sí, unirme como ${roleLabel}`}
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSwitchAccount}
+                className="w-full py-2.5 rounded-xl text-xs font-bold btn-toke-secondary inline-flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Usar otra cuenta (cerrar sesión)
+              </button>
             </div>
           </div>
         ) : (
@@ -276,19 +380,33 @@ export default function StaffInviteClient({ token }: { token: string }) {
                 >
                   {mode === "signup" ? "Crea una contraseña *" : "Contraseña *"}
                 </label>
-                <input
-                  id="inv-pass"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={
-                    mode === "signup" ? "new-password" : "current-password"
-                  }
-                  placeholder="Mínimo 6 caracteres"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2.5 text-base sm:text-sm text-slate-900"
-                />
+                <div className="relative">
+                  <input
+                    id="inv-pass"
+                    type={showPass ? "text" : "password"}
+                    required
+                    minLength={6}
+                    autoComplete={
+                      mode === "signup" ? "new-password" : "current-password"
+                    }
+                    placeholder="Mínimo 6 caracteres"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-xl bg-white border border-slate-300 pl-3.5 pr-10 py-2.5 text-base sm:text-sm text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    aria-label="Mostrar u ocultar contraseña"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-900"
+                  >
+                    {showPass ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {error && (

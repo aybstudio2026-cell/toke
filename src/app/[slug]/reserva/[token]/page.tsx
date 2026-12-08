@@ -38,7 +38,7 @@ async function TicketContent({
   ]);
 
   const ticket = Array.isArray(ticketRows) ? ticketRows[0] : ticketRows;
-  if (!complexData || !ticket) {
+  if (!complexData || !ticket || ticket.complex_id !== complexData.id) {
     notFound();
   }
 

@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock } from "lucide-react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import TokeLogoMark from "@/components/TokeLogoMark";
+import TokeModal from "@/components/TokeModal";
 import {
   getPublicBrowserClient,
   getTokeBrowserClient,
@@ -19,6 +20,33 @@ export default function TokeLoginPage() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Recuperar contraseña
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [sendingReset, setSendingReset] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+
+  async function handleSendReset(e: React.FormEvent) {
+    e.preventDefault();
+    const target = resetEmail.trim().toLowerCase();
+    if (!target || sendingReset) return;
+    setSendingReset(true);
+    setResetMsg(null);
+    try {
+      const { error: rErr } =
+        await getTokeBrowserClient().auth.resetPasswordForEmail(target, {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        });
+      setResetMsg(
+        rErr
+          ? "Espera 1 minuto e inténtalo nuevamente."
+          : "Si ese correo está registrado, te enviamos un enlace para cambiar tu contraseña."
+      );
+    } finally {
+      setSendingReset(false);
+    }
+  }
 
   const routeAuthenticatedUser = useCallback(
     async (userId: string, meta: Record<string, string>) => {
@@ -250,6 +278,20 @@ export default function TokeLoginPage() {
               </div>
             </div>
 
+            <div className="flex justify-end -mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setResetEmail(email);
+                  setResetMsg(null);
+                  setResetOpen(true);
+                }}
+                className="text-xs font-semibold text-emerald-700 hover:underline"
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            </div>
+
             {error && (
               <div
                 role="alert"
@@ -281,6 +323,48 @@ export default function TokeLoginPage() {
           </form>
         </div>
       </div>
+
+      <TokeModal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        busy={sendingReset}
+        title="Recuperar contraseña"
+        subtitle="Te enviaremos un enlace seguro a tu correo para crear una nueva contraseña."
+        maxWidthClass="max-w-sm"
+      >
+        <form onSubmit={handleSendReset} className="space-y-3.5">
+          <div>
+            <label
+              htmlFor="reset-email"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
+              Tu correo registrado
+            </label>
+            <input
+              id="reset-email"
+              type="email"
+              required
+              placeholder="dueno@complejo.com"
+              value={resetEmail}
+              onChange={(e) => setResetEmail(e.target.value)}
+              className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2.5 text-base sm:text-sm text-slate-900"
+            />
+          </div>
+          {resetMsg && (
+            <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              {resetMsg}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={sendingReset}
+            className="w-full py-3 rounded-xl text-xs font-black btn-toke-primary disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+          >
+            <Mail className="w-4 h-4" />
+            {sendingReset ? "Enviando..." : "Enviar enlace de recuperación"}
+          </button>
+        </form>
+      </TokeModal>
     </main>
   );
 }

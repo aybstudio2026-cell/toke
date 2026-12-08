@@ -7,7 +7,8 @@ const SPLASH_KEY = "toke_splash_seen_v1";
 
 /**
  * Splash Screen animado de Toke (Logo 5 Cinético).
- * Se reproduce 1 vez por sesión al abrir la app en celular o navegador (~1.4s).
+ * Se muestra solo en modo App instalada (PWA/APK) respetando prefers-reduced-motion
+ * y permitiendo saltar con un toque, para que en web los jugadores que escanean un QR entren al instante.
  */
 export default function TokeSplash() {
   const [phase, setPhase] = useState<"idle" | "playing" | "exiting" | "done">(
@@ -15,6 +16,21 @@ export default function TokeSplash() {
   );
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone ===
+        true;
+
+    if (prefersReduced || !isStandalone) {
+      const doneTimer = setTimeout(() => setPhase("done"), 0);
+      return () => clearTimeout(doneTimer);
+    }
+
     try {
       if (sessionStorage.getItem(SPLASH_KEY)) {
         const doneTimer = setTimeout(() => setPhase("done"), 0);
@@ -22,12 +38,12 @@ export default function TokeSplash() {
       }
       sessionStorage.setItem(SPLASH_KEY, "1");
     } catch {
-      // Si sessionStorage está bloqueado, igual reproducimos 1 vez
+      // ignore
     }
 
     const startTimer = setTimeout(() => setPhase("playing"), 0);
-    const exitTimer = setTimeout(() => setPhase("exiting"), 1350);
-    const endTimer = setTimeout(() => setPhase("done"), 1720);
+    const exitTimer = setTimeout(() => setPhase("exiting"), 950);
+    const endTimer = setTimeout(() => setPhase("done"), 1250);
 
     return () => {
       clearTimeout(startTimer);
@@ -41,7 +57,8 @@ export default function TokeSplash() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 transition-all duration-300 ${
+      onClick={() => setPhase("done")}
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 transition-all duration-300 cursor-pointer ${
         phase === "exiting"
           ? "opacity-0 scale-105 pointer-events-none"
           : "opacity-100 scale-100"
@@ -59,13 +76,9 @@ export default function TokeSplash() {
       <p className="toke-anim-word mt-2 text-3xl font-black text-white pl-[0.24em]">
         TOKE
       </p>
-      <p className="mt-1 text-xs font-mono text-emerald-300/90 tracking-widest">
-        RESERVA AL TOQUE
+      <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-emerald-300/80">
+        Al toque
       </p>
-
-      <div className="mt-7 w-28 h-1 rounded-full bg-white/10 overflow-hidden">
-        <div className="toke-anim-bar h-full w-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400" />
-      </div>
     </div>
   );
 }

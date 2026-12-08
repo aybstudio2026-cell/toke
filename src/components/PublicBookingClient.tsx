@@ -552,8 +552,16 @@ export default function PublicBookingClient({
                           {loadingSlots || !selectedDate
                             ? "Consultando..."
                             : freeCount > 0
-                            ? `${freeCount} horarios libres hoy`
-                            : "Sin turnos libres hoy"}
+                            ? `${freeCount} horarios libres ${
+                                selectedDate === todayPeru
+                                  ? "hoy"
+                                  : `el ${formatYmdShort(selectedDate)}`
+                              }`
+                            : `Sin turnos libres ${
+                                selectedDate === todayPeru
+                                  ? "hoy"
+                                  : `el ${formatYmdShort(selectedDate)}`
+                              }`}
                         </span>
                         <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 group-hover:translate-x-0.5 transition">
                           Ver horas
@@ -734,12 +742,21 @@ export default function PublicBookingClient({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="booking-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submitting) {
+              setModalOpen(false);
+            }
+          }}
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white border border-[#dce5df] p-5 sm:p-6 space-y-4 shadow-2xl">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white border border-[#dce5df] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-extrabold text-[#071a12]">
+                <h2
+                  id="booking-modal-title"
+                  className="text-base font-extrabold text-[#071a12]"
+                >
                   Separa tu turno ahora
                 </h2>
                 <p className="text-xs text-slate-500">

@@ -41,8 +41,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navegación: red primero
+  // Navegación: red primero con respaldo seguro si no hay conexión
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req));
+    event.respondWith(
+      fetch(req).catch(
+        () =>
+          new Response(
+            "<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font-family:system-ui;background:#071a12;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px'><div><h1 style='color:#a3e635'>Sin conexión</h1><p>Revisa tu internet e intenta recargar Toke.</p></div></body></html>",
+            { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+          )
+      )
+    );
   }
 });

@@ -130,7 +130,25 @@ export default function TokeSuperAdminPage() {
   }, [msg]);
 
   const pendingRows = useMemo(
-    () => rows.filter((r) => !r.is_active),
+    () =>
+      rows.filter(
+        (r) =>
+          !r.is_active &&
+          !r.trial_ends_at &&
+          !r.sub_expires_at &&
+          r.courts_count === 0
+      ),
+    [rows]
+  );
+  const pausedRows = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          !r.is_active &&
+          (Boolean(r.trial_ends_at) ||
+            Boolean(r.sub_expires_at) ||
+            r.courts_count > 0)
+      ),
     [rows]
   );
   const activeRows = useMemo(() => rows.filter((r) => r.is_active), [rows]);
@@ -139,14 +157,15 @@ export default function TokeSuperAdminPage() {
     const inTrial = activeRows.filter(
       (r) => r.sub_status === "TRIAL" && !r.sub_is_blocked
     ).length;
-    const blocked = activeRows.filter((r) => r.sub_is_blocked).length;
+    const blocked =
+      activeRows.filter((r) => r.sub_is_blocked).length + pausedRows.length;
     return {
       pending: pendingRows.length,
       active: activeRows.length,
       inTrial,
       blocked,
     };
-  }, [pendingRows, activeRows]);
+  }, [pendingRows, pausedRows, activeRows]);
 
   async function handleConfirmApprove(e: React.FormEvent) {
     e.preventDefault();
@@ -530,6 +549,56 @@ export default function TokeSuperAdminPage() {
             ))}
           </div>
         </section>
+
+        {/* SECCIÓN 3: COMPLEJOS PAUSADOS (REACTIVAR SIN RESETEAR PLAN) */}
+        {pausedRows.length > 0 && (
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-black text-[#071a12] inline-flex items-center gap-2">
+                <Power className="w-5 h-5 text-rose-600" />
+                Complejos pausados ({pausedRows.length})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Puedes reactivarlos en 1 clic conservando su plan y canchas sin
+                reiniciar el periodo piloto.
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              {pausedRows.map((row) => (
+                <article
+                  key={row.complex_id}
+                  className="toke-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 opacity-85"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-extrabold text-sm text-[#071a12]">
+                        {row.name}
+                      </h3>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        /{row.slug}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                        Pausado ({row.plan})
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {row.owner_name} · {row.city} · {row.courts_count} canchas
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === row.complex_id}
+                    onClick={() => void handleToggleActive(row)}
+                    className="shrink-0 px-4 py-2 rounded-xl text-xs font-black btn-toke-primary inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    Reactivar complejo
+                  </button>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       {/* Modal Confirmar Aprobación de Piloto */}

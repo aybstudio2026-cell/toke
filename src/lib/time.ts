@@ -29,9 +29,9 @@ export function getCurrentMinutesPeru(now: Date = new Date()): number {
     timeZone: PERU_TIMEZONE,
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   }).formatToParts(now);
-  const h = Number(parts.find((p) => p.type === "hour")?.value || 0);
+  const h = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
   const m = Number(parts.find((p) => p.type === "minute")?.value || 0);
   return h * 60 + m;
 }

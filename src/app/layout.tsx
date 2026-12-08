@@ -35,9 +35,6 @@ export const metadata: Metadata = {
     title: "Toke",
     statusBarStyle: "black-translucent",
   },
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "es_PE",

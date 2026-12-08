@@ -149,6 +149,17 @@ export default function BookingTicketClient({
     )}).`
   );
   const customLogoUrl = safeExternalUrl(complex.logo_url);
+  const yapeQrImgUrl = safeExternalUrl(complex.yape_qr_url);
+  const activePayNumber =
+    payMethod === "PLIN"
+      ? complex.plin_number || complex.yape_number
+      : complex.yape_number || complex.plin_number;
+  const activePayLabel =
+    payMethod === "PLIN" && complex.plin_number
+      ? "PLIN DEL COMPLEJO"
+      : payMethod === "YAPE" && complex.yape_number
+      ? "YAPE DEL COMPLEJO"
+      : "YAPE / PLIN DEL COMPLEJO";
 
   return (
     <div className="min-h-screen bg-[#f4f7f4] text-[#071a12]">
@@ -284,24 +295,20 @@ export default function BookingTicketClient({
                 )}
               </div>
 
-              {(complex.yape_number || complex.plin_number) && (
+              {activePayNumber && (
                 <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-amber-200 text-xs">
                   <div>
                     <p className="text-[10px] font-mono text-slate-500">
-                      YAPE / PLIN DEL COMPLEJO
+                      {activePayLabel}
                     </p>
                     <p className="font-mono font-extrabold text-[#071a12] text-sm">
-                      {complex.yape_number || complex.plin_number}
+                      {activePayNumber}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() =>
-                      copyNumber(
-                        complex.yape_number || complex.plin_number || ""
-                      )
-                    }
-                    className="px-2.5 py-1.5 rounded-lg bg-[#071a12] text-white text-xs font-semibold inline-flex items-center gap-1"
+                    onClick={() => copyNumber(activePayNumber)}
+                    className="px-3 py-2 rounded-lg bg-[#071a12] text-white text-xs font-semibold inline-flex items-center gap-1"
                   >
                     {copied ? (
                       <>
@@ -315,6 +322,17 @@ export default function BookingTicketClient({
                       </>
                     )}
                   </button>
+                </div>
+              )}
+
+              {yapeQrImgUrl && (
+                <div className="flex justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={yapeQrImgUrl}
+                    alt={`QR de pago de ${complex.name}`}
+                    className="w-40 h-40 object-contain rounded-xl bg-white border border-amber-200 p-1.5"
+                  />
                 </div>
               )}
 

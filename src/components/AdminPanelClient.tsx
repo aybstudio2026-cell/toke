@@ -97,6 +97,7 @@ export default function AdminPanelClient({
   const [checkinMatch, setCheckinMatch] = useState<Booking | null>(null);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [checkinLoading, setCheckinLoading] = useState(false);
+  const [scannerKey, setScannerKey] = useState(0);
 
   // Modal cobrar saldo
   const [completeTarget, setCompleteTarget] = useState<Booking | null>(null);
@@ -177,6 +178,12 @@ export default function AdminPanelClient({
 
   useEffect(() => {
     let active = true;
+    // En celular (<640px) abrir en Vista Lista por defecto para evitar scroll horizontal nocturno
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      setTimeout(() => {
+        if (active) setViewMode("list");
+      }, 0);
+    }
     checkComplexAccess(complex.id)
       .then((res) => {
         if (!active) return;
@@ -301,7 +308,7 @@ export default function AdminPanelClient({
         };
       }
 
-      if (b.status === "CONFIRMED" && nowM >= endM && nowM <= endM + 15) {
+      if (nowM >= endM && nowM <= endM + 15) {
         const over = nowM - endM;
         return {
           kind: "overdue" as const,
@@ -363,8 +370,6 @@ export default function AdminPanelClient({
         .update({
           status: "CONFIRMED",
           deposit_paid: b.deposit_required,
-          is_verified: true,
-          verified_at: new Date().toISOString(),
         })
         .eq("id", b.id);
       if (error) throw error;
@@ -446,7 +451,7 @@ export default function AdminPanelClient({
     try {
       const supabase = getTokeBrowserClient();
       const totalNum = Math.max(0, Number(mTotal) || 0);
-      const depNum = Math.max(0, Number(mDeposit) || 0);
+      const depNum = Math.min(totalNum, Math.max(0, Number(mDeposit) || 0));
       const cleanName = mName.trim() || "Reserva manual";
       const cleanPhone = mPhone.trim() || "No registrado";
       const weeksCount = mRecurring ? Math.min(12, Math.max(2, Number(mWeeks) || 4)) : 1;
@@ -472,7 +477,7 @@ export default function AdminPanelClient({
           deposit_required: depNum,
           deposit_paid: w === 0 ? depNum : 0,
           balance_method: mPayMethod,
-          is_verified: true,
+          is_verified: false,
           is_recurring: mRecurring,
           notes: mRecurring
             ? `Reserva fija semanal (${w + 1}/${weeksCount}) · Adelanto ${mPayMethod}`
@@ -570,6 +575,10 @@ export default function AdminPanelClient({
 
       setCheckinCode(found.verification_code);
       setCheckinMatch(found);
+    } catch {
+      setCheckinError(
+        "No pudimos verificar el QR por un fallo de conexión. Intenta nuevamente."
+      );
     } finally {
       setCheckinLoading(false);
     }
@@ -886,7 +895,7 @@ export default function AdminPanelClient({
                   key={b.id}
                   type="button"
                   onClick={() => setInspectTarget(b)}
-                  className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2 ${
+                  className={`p-3 rounded-xl border text-left transition flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                     live.kind === "overdue"
                       ? "bg-rose-500/20 border-rose-400 text-rose-50 animate-pulse"
                       : live.kind === "ending"
@@ -924,7 +933,15 @@ export default function AdminPanelClient({
 
         {/* VISTA GRILLA (Canchas × Horas — columna HORA fija y fila actual resaltada) */}
         {viewMode === "grid" ? (
-          <div className="toke-card rounded-3xl overflow-hidden">
+          <div className="relative toke-card rounded-3xl overflow-hidden">
+            {loading && (
+              <div className="absolute inset-0 z-30 bg-white/70 backdrop-blur-[1px] flex items-center justify-center">
+                <span className="px-3.5 py-2 rounded-xl bg-[#071a12] text-[#a3e635] text-xs font-mono font-bold inline-flex items-center gap-2 shadow-md">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  Cargando agenda...
+                </span>
+              </div>
+            )}
             <div className="overflow-x-auto max-h-[72vh]">
               <table className="w-full text-xs border-collapse min-w-[640px]">
                 <thead className="sticky top-0 z-20">
@@ -1605,7 +1622,13 @@ export default function AdminPanelClient({
 
           {checkinMode === "camera" && !checkinMatch && (
             <QrCheckinScanner
-              active={checkinOpen && checkinMode === "camera" && !checkinMatch}
+              key={scannerKey}
+              active={
+                checkinOpen &&
+                checkinMode === "camera" &&
+                !checkinMatch &&
+                !checkinError
+              }
               onScan={(text) => {
                 void lookupCheckinRaw(text);
               }}
@@ -1648,6 +1671,7 @@ export default function AdminPanelClient({
                   onClick={() => {
                     setCheckinError(null);
                     setCheckinMatch(null);
+                    setScannerKey((k) => k + 1);
                   }}
                   className="w-full py-2.5 rounded-xl text-xs font-bold btn-toke-secondary"
                 >
@@ -1778,6 +1802,7 @@ export default function AdminPanelClient({
                   setCheckinMatch(null);
                   setCheckinCode("");
                   setCheckinError(null);
+                  setScannerKey((k) => k + 1);
                 }}
                 className="w-full py-2 rounded-xl text-xs font-semibold btn-toke-secondary"
               >

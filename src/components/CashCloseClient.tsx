@@ -104,17 +104,20 @@ export default function CashCloseClient({ complex }: Props) {
     for (const b of bookings) {
       const paid = Number(b.deposit_paid) || 0;
       const depReq = Number(b.deposit_required) || 0;
-      const total = Number(b.total_amount) || 0;
       collected += paid;
       pending += Number(b.balance_due) || 0;
 
       if (b.balance_method === "EFECTIVO") {
-        // Si fue reserva manual en efectivo o pago final en efectivo
-        if (b.notes?.includes("Adelanto EFECTIVO")) {
+        // Si fue reserva manual en efectivo o fija semanal sin seña digital previa
+        const isCashOnlyOrigin =
+          b.notes?.includes("Adelanto EFECTIVO") ||
+          b.notes?.includes("Reserva fija semanal");
+        if (isCashOnlyOrigin) {
           cash += paid;
         } else if (b.status === "COMPLETED") {
-          cash += Math.max(0, total - depReq);
-          digital += depReq;
+          const digitalPart = Math.min(depReq, paid);
+          cash += Math.max(0, paid - digitalPart);
+          digital += digitalPart;
         } else {
           cash += paid;
         }
@@ -124,6 +127,12 @@ export default function CashCloseClient({ complex }: Props) {
     }
     return { collected, pending, cash, digital };
   }, [bookings]);
+
+  function sanitizeCsvCell(val: string | number | null | undefined): string {
+    const str = String(val ?? "").replace(/\r?\n/g, " ");
+    const safe = /^[=+\-@\t]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
 
   function handleExportCsv() {
     const header = [
@@ -144,15 +153,15 @@ export default function CashCloseClient({ complex }: Props) {
       const courtName =
         courts.find((c) => c.id === b.court_id)?.name || "Cancha";
       return [
-        b.booking_date,
-        `"${courtName.replace(/"/g, '""')}"`,
-        b.start_time.slice(0, 5),
-        b.end_time.slice(0, 5),
-        b.verification_code,
-        `"${(b.customer_name || "").replace(/"/g, '""')}"`,
-        b.customer_phone,
-        b.status,
-        b.balance_method || "YAPE/PLIN",
+        sanitizeCsvCell(b.booking_date),
+        sanitizeCsvCell(courtName),
+        sanitizeCsvCell(b.start_time.slice(0, 5)),
+        sanitizeCsvCell(b.end_time.slice(0, 5)),
+        sanitizeCsvCell(b.verification_code),
+        sanitizeCsvCell(b.customer_name),
+        sanitizeCsvCell(b.customer_phone),
+        sanitizeCsvCell(b.status),
+        sanitizeCsvCell(b.balance_method || "YAPE/PLIN"),
         Number(b.total_amount).toFixed(2),
         Number(b.deposit_paid).toFixed(2),
         Number(b.balance_due).toFixed(2),
