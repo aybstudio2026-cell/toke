@@ -67,9 +67,14 @@ function AuthCallbackContent() {
           return;
         }
 
-        // Registrar complejo pendiente si vino desde /registro
+        // Si vino desde una invitación de empleado (/invitacion/[token]), aceptarla
         const meta = (user.user_metadata || {}) as Record<string, string>;
-        if (meta.complex_name) {
+        if (meta.staff_invite_token) {
+          await supabase.rpc("accept_staff_invite", {
+            p_token: meta.staff_invite_token,
+          });
+        } else if (meta.complex_name) {
+          // Registrar complejo pendiente si vino desde /registro
           await supabase.rpc("register_pending_complex", {
             p_complex_name: meta.complex_name,
             p_city: meta.city || "Trujillo",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock } from "lucide-react";
@@ -15,8 +15,99 @@ export default function TokeLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [isStandalone, setIsStandalone] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const routeAuthenticatedUser = useCallback(
+    async (userId: string, meta: Record<string, string>) => {
+      const toke = getTokeBrowserClient();
+      const pub = getPublicBrowserClient();
+
+      const { data: profile } = await pub
+        .from("profiles")
+        .select("global_role, is_active")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (profile?.is_active && profile.global_role === "SUPER_ADMIN") {
+        router.replace("/admin");
+        router.refresh();
+        return true;
+      }
+
+      // Si vino desde invitación de empleado (/invitacion/[token]), vincular automáticamente
+      if (meta.staff_invite_token) {
+        await toke.rpc("accept_staff_invite", {
+          p_token: meta.staff_invite_token,
+        });
+      } else if (meta.complex_name) {
+        // Si vino desde /registro y verificó correo desde otro dispositivo, asegurar complejo pendiente
+        await toke.rpc("register_pending_complex", {
+          p_complex_name: meta.complex_name,
+          p_city: meta.city || "Trujillo",
+          p_phone: meta.phone || null,
+        });
+      }
+
+      const { data: statusRows } = await toke.rpc("get_my_complex_status");
+      const st = Array.isArray(statusRows) ? statusRows[0] : statusRows;
+
+      if (
+        (st?.complex_id && (!st.complex_active || !st.access_active)) ||
+        (!st?.complex_id && Boolean(meta.complex_name))
+      ) {
+        router.replace("/pendiente");
+        router.refresh();
+        return true;
+      }
+
+      if (st?.complex_active && st?.access_active && st?.slug) {
+        router.replace(`/${st.slug}/panel`);
+        router.refresh();
+        return true;
+      }
+
+      return false;
+    },
+    [router]
+  );
+
+  // Al abrir el APK / PWA (start_url: /login), si ya hay sesión activa entra directo al panel
+  useEffect(() => {
+    let active = true;
+    const standalone =
+      typeof window !== "undefined" &&
+      (window.matchMedia("(display-mode: standalone)").matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone ===
+          true);
+
+    const t = setTimeout(async () => {
+      if (active) setIsStandalone(standalone);
+      try {
+        const {
+          data: { user },
+        } = await getTokeBrowserClient().auth.getUser();
+        if (user && active) {
+          const routed = await routeAuthenticatedUser(
+            user.id,
+            (user.user_metadata || {}) as Record<string, string>
+          );
+          if (routed) return;
+        }
+      } catch {
+        // Ignorar y mostrar formulario de login
+      } finally {
+        if (active) setCheckingSession(false);
+      }
+    }, 0);
+
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [routeAuthenticatedUser]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,8 +117,6 @@ export default function TokeLoginPage() {
 
     try {
       const toke = getTokeBrowserClient();
-      const pub = getPublicBrowserClient();
-
       const { data: authData, error: authErr } =
         await toke.auth.signInWithPassword({
           email: email.trim(),
@@ -46,59 +135,35 @@ export default function TokeLoginPage() {
         return;
       }
 
-      const { data: profile } = await pub
-        .from("profiles")
-        .select("global_role, is_active")
-        .eq("user_id", authData.user.id)
-        .maybeSingle();
-
-      if (profile?.is_active && profile.global_role === "SUPER_ADMIN") {
-        router.push("/admin");
-        router.refresh();
-        return;
-      }
-
-      // Si vino desde /registro y verificó correo desde otro dispositivo, asegurar complejo pendiente
-      const meta = (authData.user.user_metadata || {}) as Record<
-        string,
-        string
-      >;
-      if (meta.complex_name) {
-        await toke.rpc("register_pending_complex", {
-          p_complex_name: meta.complex_name,
-          p_city: meta.city || "Trujillo",
-          p_phone: meta.phone || null,
-        });
-      }
-
-      const { data: statusRows } = await toke.rpc("get_my_complex_status");
-      const st = Array.isArray(statusRows) ? statusRows[0] : statusRows;
-
-      if (
-        (st?.complex_id && (!st.complex_active || !st.access_active)) ||
-        (!st?.complex_id && Boolean(meta.complex_name))
-      ) {
-        router.push("/pendiente");
-        router.refresh();
-        return;
-      }
-
-      if (st?.complex_active && st?.access_active && st?.slug) {
-        router.push(`/${st.slug}/panel`);
-        router.refresh();
-        return;
-      }
-
-      await toke.auth.signOut();
-      setError(
-        "Tu cuenta no tiene acceso activo a Toke. Registra tu complejo o contacta a A&B Studio."
+      const routed = await routeAuthenticatedUser(
+        authData.user.id,
+        (authData.user.user_metadata || {}) as Record<string, string>
       );
-      setLoading(false);
-      return;
+
+      if (!routed) {
+        await toke.auth.signOut();
+        setError(
+          "Tu cuenta no tiene acceso activo a Toke. Registra tu complejo o contacta a A&B Studio."
+        );
+        setLoading(false);
+      }
     } catch {
       setError("Error de conexión. Intenta nuevamente.");
       setLoading(false);
     }
+  }
+
+  if (checkingSession) {
+    return (
+      <main className="min-h-screen bg-[#071a12] text-white flex flex-col items-center justify-center gap-3 px-4">
+        <div className="w-14 h-14 rounded-2xl bg-[#0e2b1e] border border-emerald-400/25 flex items-center justify-center">
+          <TokeLogoMark className="w-9 h-9" />
+        </div>
+        <p className="text-xs font-mono text-[#a3e635] tracking-widest">
+          CARGANDO TOKE...
+        </p>
+      </main>
+    );
   }
 
   return (
@@ -107,13 +172,15 @@ export default function TokeLoginPage() {
       className="min-h-screen bg-[#f4f7f4] text-[#071a12] flex flex-col justify-center px-4 py-10"
     >
       <div className="w-full max-w-sm mx-auto">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#071a12] mb-6"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Volver a Toke
-        </Link>
+        {!isStandalone && (
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#071a12] mb-6"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Volver a Toke
+          </Link>
+        )}
 
         <div className="toke-card rounded-3xl p-6 space-y-5">
           <div className="flex items-center gap-3">
@@ -124,7 +191,9 @@ export default function TokeLoginPage() {
               <h1 className="text-lg font-black tracking-wider text-[#071a12]">
                 TOKE
               </h1>
-              <p className="text-xs text-slate-500">Panel de dueños y staff</p>
+              <p className="text-xs text-slate-500">
+                Panel de dueños y encargados
+              </p>
             </div>
           </div>
 

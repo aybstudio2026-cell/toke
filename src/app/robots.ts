@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
         "/admin",
         "/pendiente",
         "/auth/",
+        "/invitacion/",
         "/*/panel",
         "/*/caja",
         "/*/config",

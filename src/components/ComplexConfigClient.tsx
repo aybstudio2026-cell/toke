@@ -11,11 +11,14 @@ import {
   Edit3,
   ExternalLink,
   Lock,
+  MessageCircle,
   Plus,
   Power,
   Save,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { getTokeBrowserClient } from "@/lib/supabase/client";
@@ -44,9 +47,25 @@ interface Props {
   initialRules: PriceRule[];
 }
 
-type ConfigTab = "qr" | "courts" | "prices" | "settings";
+type ConfigTab = "qr" | "courts" | "prices" | "team" | "settings";
 
-const VALID_TABS = new Set<ConfigTab>(["qr", "courts", "prices", "settings"]);
+const VALID_TABS = new Set<ConfigTab>([
+  "qr",
+  "courts",
+  "prices",
+  "team",
+  "settings",
+]);
+
+interface StaffMemberRow {
+  member_id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: "OWNER" | "MANAGER" | "STAFF";
+  is_active: boolean;
+  created_at: string;
+}
 
 const DAY_PILLS = [
   { n: 1, label: "Lun" },
@@ -87,6 +106,18 @@ export default function ComplexConfigClient({
   const [auth, setAuth] = useState<
     "checking" | "unauthenticated" | "unauthorized" | "authorized"
   >("checking");
+  const [userRole, setUserRole] = useState<string | null>(null);
+
+  // Equipo / Encargados
+  const [staff, setStaff] = useState<StaffMemberRow[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteRole, setInviteRole] = useState<"STAFF" | "MANAGER">("STAFF");
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
 
   const [publicUrl, setPublicUrl] = useState(
     `https://toke.abstudio.pe/${complex.slug}`
@@ -160,7 +191,10 @@ export default function ComplexConfigClient({
 
     checkComplexAccess(complex.id)
       .then((res) => {
-        if (active) setAuth(res.status);
+        if (active) {
+          setAuth(res.status);
+          setUserRole(res.role);
+        }
       })
       .catch(() => {
         if (active) setAuth("unauthenticated");
@@ -171,6 +205,91 @@ export default function ComplexConfigClient({
       clearTimeout(t);
     };
   }, [complex.id, complex.slug]);
+
+  const loadStaff = useCallback(async () => {
+    setLoadingStaff(true);
+    try {
+      const { data, error } = await getTokeBrowserClient().rpc(
+        "list_complex_staff",
+        { p_complex_id: complex.id }
+      );
+      if (error) throw error;
+      setStaff((data ?? []) as StaffMemberRow[]);
+    } catch {
+      // Si el SQL 06 aún no se ha ejecutado, mantener lista vacía sin romper Config
+    } finally {
+      setLoadingStaff(false);
+    }
+  }, [complex.id]);
+
+  useEffect(() => {
+    if (auth !== "authorized" || userRole === "STAFF" || activeTab !== "team") {
+      return;
+    }
+    const t = setTimeout(() => {
+      void loadStaff();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [auth, userRole, activeTab, loadStaff]);
+
+  async function handleCreateInvite(e: React.FormEvent) {
+    e.preventDefault();
+    if (creatingInvite || inviteName.trim().length < 2) return;
+    setCreatingInvite(true);
+    setMsg(null);
+    try {
+      const { data, error } = await getTokeBrowserClient().rpc(
+        "create_staff_invite",
+        {
+          p_complex_id: complex.id,
+          p_full_name: inviteName.trim(),
+          p_role: inviteRole,
+        }
+      );
+      if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row?.token) throw new Error("Sin token");
+      const url = `${window.location.origin}/invitacion/${row.token}`;
+      setInviteLink(url);
+      setMsg({
+        type: "ok",
+        text: `Invitación creada para ${inviteName.trim()}. Envíale el enlace por WhatsApp.`,
+      });
+    } catch {
+      setMsg({
+        type: "err",
+        text: "No se pudo crear la invitación. Verifica haber ejecutado 06_toke_staff_equipo_y_permisos.sql.",
+      });
+    } finally {
+      setCreatingInvite(false);
+    }
+  }
+
+  async function handleToggleStaffActive(member: StaffMemberRow) {
+    setBusyMemberId(member.member_id);
+    setMsg(null);
+    try {
+      const { error } = await getTokeBrowserClient().rpc(
+        "set_staff_member_active",
+        {
+          p_member_id: member.member_id,
+          p_active: !member.is_active,
+        }
+      );
+      if (error) throw error;
+      setMsg({
+        type: "ok",
+        text: !member.is_active
+          ? `${member.full_name} reactivado.`
+          : `${member.full_name} desactivado. Ya no podrá entrar al panel.`,
+      });
+      await loadStaff();
+    } catch {
+      setMsg({ type: "err", text: "No se pudo actualizar el acceso." });
+    } finally {
+      setBusyMemberId(null);
+    }
+  }
 
   const reloadCatalog = useCallback(async () => {
     const supabase = getTokeBrowserClient();
@@ -586,12 +705,43 @@ export default function ComplexConfigClient({
     );
   }
 
+  if (userRole === "STAFF") {
+    return (
+      <ComplexAdminShell
+        complexId={complex.id}
+        slug={complex.slug}
+        complexName={name}
+        active="agenda"
+        userRole={userRole}
+      >
+        <div className="toke-card max-w-md mx-auto rounded-3xl p-7 text-center space-y-4 mt-8">
+          <Lock className="w-8 h-8 text-emerald-700 mx-auto" />
+          <h1 className="text-lg font-extrabold text-[#071a12]">
+            Sección solo para el dueño
+          </h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Tu cuenta tiene rol de <strong>Encargado</strong>. Puedes gestionar
+            la Agenda, escanear QR, validar Yape y cobrar saldos desde tu panel
+            diario.
+          </p>
+          <Link
+            href={`/${complex.slug}/panel`}
+            className="inline-block px-5 py-3 rounded-xl text-xs font-black btn-toke-primary"
+          >
+            Volver a Agenda del día
+          </Link>
+        </div>
+      </ComplexAdminShell>
+    );
+  }
+
   return (
     <ComplexAdminShell
       complexId={complex.id}
       slug={complex.slug}
       complexName={name}
       active={activeTab}
+      userRole={userRole}
     >
       {/* Toast flotante descartable */}
       {msg && (
@@ -616,6 +766,30 @@ export default function ComplexConfigClient({
       )}
 
       <div className="space-y-6">
+        {/* Sub-navegación móvil para saltar entre QR, Canchas, Tarifas, Equipo y Ajustes */}
+        <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1">
+          {(
+            [
+              { key: "qr", label: "Mi QR" },
+              { key: "courts", label: "Canchas" },
+              { key: "prices", label: "Tarifas" },
+              { key: "team", label: "Equipo" },
+              { key: "settings", label: "Datos & Pagos" },
+            ] as const
+          ).map((t) => (
+            <Link
+              key={t.key}
+              href={`/${complex.slug}/config?tab=${t.key}`}
+              className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                activeTab === t.key
+                  ? "bg-[#071a12] border-[#071a12] text-[#a3e635]"
+                  : "bg-white border-[#dce5df] text-slate-600"
+              }`}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </div>
 
         {/* SECCIÓN: MI QR & CARTEL */}
         {activeTab === "qr" && (
@@ -894,6 +1068,121 @@ export default function ComplexConfigClient({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* SECCIÓN: EQUIPO / ENCARGADOS */}
+        {activeTab === "team" && (
+          <div className="space-y-5 max-w-3xl">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-mono font-bold text-emerald-700 uppercase">
+                  CONTROL DE PERSONAL Y PERMISOS
+                </p>
+                <h1 className="text-2xl font-black text-[#071a12] mt-0.5">
+                  Equipo y Encargados ({staff.length})
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setInviteName("");
+                  setInviteRole("STAFF");
+                  setInviteLink(null);
+                  setCopiedInvite(false);
+                  setInviteOpen(true);
+                }}
+                className="px-4 py-2.5 rounded-xl text-xs font-black btn-toke-primary inline-flex items-center gap-1.5"
+              >
+                <UserPlus className="w-4 h-4" />
+                Invitar encargado
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#dce5df] p-4 text-xs text-slate-600 space-y-1">
+              <p className="font-bold text-[#071a12] inline-flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-emerald-700" />
+                Permisos protegidos en base de datos
+              </p>
+              <p>
+                Un <strong>Encargado</strong> solo puede operar la{" "}
+                <strong>Agenda, escanear QR, validar Yape y cobrar saldos</strong>
+                . No puede cambiar tu número de Yape, tarifas ni canchas, y
+                puedes quitarle el acceso en 1 toque cuando quieras.
+              </p>
+            </div>
+
+            {loadingStaff ? (
+              <div className="toke-card rounded-3xl p-8 text-center text-xs text-slate-500">
+                Cargando equipo...
+              </div>
+            ) : staff.length === 0 ? (
+              <div className="toke-card rounded-3xl p-8 text-center text-xs text-slate-500">
+                Aún no hay encargados registrados. Usa{" "}
+                <strong>+ Invitar encargado</strong> para enviar un enlace por
+                WhatsApp.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {staff.map((m) => (
+                  <div
+                    key={m.member_id}
+                    className={`toke-card rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                      m.is_active ? "" : "opacity-60"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-extrabold text-sm text-[#071a12]">
+                          {m.full_name}
+                        </p>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            m.role === "OWNER"
+                              ? "bg-[#071a12] text-[#a3e635] border-[#071a12]"
+                              : m.role === "MANAGER"
+                              ? "bg-sky-50 text-sky-800 border-sky-200"
+                              : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          }`}
+                        >
+                          {m.role === "OWNER"
+                            ? "Dueño"
+                            : m.role === "MANAGER"
+                            ? "Administrador"
+                            : "Encargado"}
+                        </span>
+                        {!m.is_active && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                            Desactivado
+                          </span>
+                        )}
+                      </div>
+                      {m.email && (
+                        <p className="text-slate-500 font-mono mt-0.5">
+                          {m.email}
+                        </p>
+                      )}
+                    </div>
+
+                    {m.role !== "OWNER" && (
+                      <button
+                        type="button"
+                        disabled={busyMemberId === m.member_id}
+                        onClick={() => void handleToggleStaffActive(m)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1 disabled:opacity-50 ${
+                          m.is_active
+                            ? "bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700"
+                            : "bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800"
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                        {m.is_active ? "Desactivar" : "Reactivar"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1419,6 +1708,141 @@ export default function ComplexConfigClient({
             {togglingCourt ? "Ocultando..." : "Sí, ocultar cancha"}
           </button>
         </div>
+      </TokeModal>
+
+      {/* Modal Invitar Encargado / Empleado */}
+      <TokeModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        busy={creatingInvite}
+        title="Invitar a tu equipo"
+        subtitle="Genera un enlace único (válido 7 días) para que tu encargado cree su cuenta."
+        maxWidthClass="max-w-md"
+      >
+        {inviteLink ? (
+          <div className="space-y-4 text-xs">
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <p className="font-bold text-emerald-950">
+                ¡Enlace listo para {inviteName}!
+              </p>
+              <p className="font-mono text-[11px] break-all text-emerald-900 bg-white rounded-xl p-2.5 border border-emerald-200">
+                {inviteLink}
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(inviteLink);
+                    setCopiedInvite(true);
+                    setTimeout(() => setCopiedInvite(false), 1800);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl font-bold btn-toke-secondary inline-flex items-center justify-center gap-1.5"
+              >
+                {copiedInvite ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    ¡Copiado!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    Copiar enlace
+                  </>
+                )}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `Hola ${inviteName}, te invito a unirte al panel de ${name} en Toke. Entra a este enlace para crear tu acceso: ${inviteLink}`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 py-2.5 rounded-xl font-black btn-toke-primary inline-flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Enviar por WhatsApp
+              </a>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleCreateInvite} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nombre del encargado *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Ej. Luis Paredes (Turno noche)"
+                value={inviteName}
+                onChange={(e) => setInviteName(e.target.value)}
+                className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2.5 text-base sm:text-sm text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nivel de acceso
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setInviteRole("STAFF")}
+                  className={`p-3 rounded-2xl border text-left transition ${
+                    inviteRole === "STAFF"
+                      ? "bg-[#071a12] border-[#071a12] text-white"
+                      : "bg-white border-slate-200 text-slate-700"
+                  }`}
+                >
+                  <p className="text-xs font-extrabold">Encargado</p>
+                  <p
+                    className={`text-[10px] mt-0.5 ${
+                      inviteRole === "STAFF"
+                        ? "text-emerald-200"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    Agenda, QR y cobros. No cambia Yape ni precios.
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInviteRole("MANAGER")}
+                  className={`p-3 rounded-2xl border text-left transition ${
+                    inviteRole === "MANAGER"
+                      ? "bg-[#071a12] border-[#071a12] text-white"
+                      : "bg-white border-slate-200 text-slate-700"
+                  }`}
+                >
+                  <p className="text-xs font-extrabold">Administrador</p>
+                  <p
+                    className={`text-[10px] mt-0.5 ${
+                      inviteRole === "MANAGER"
+                        ? "text-emerald-200"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    Acceso completo a canchas, tarifas y caja.
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingInvite}
+              className="w-full py-3 rounded-xl text-sm font-black btn-toke-primary disabled:opacity-50"
+            >
+              {creatingInvite
+                ? "Generando enlace..."
+                : "Generar link de invitación"}
+            </button>
+          </form>
+        )}
       </TokeModal>
 
       {/* Modal Confirmar Eliminar Tarifa */}

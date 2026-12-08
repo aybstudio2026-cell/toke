@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import TokeSplash from "@/components/TokeSplash";
+import PwaRegistrar from "@/components/PwaRegistrar";
 import "./globals.css";
 
 const inter = Inter({
@@ -29,6 +30,11 @@ export const metadata: Metadata = {
   },
   description:
     "Reserva canchas sintéticas y losas deportivas en 3 toques desde tu celular, con pago fácil por Yape o Plin y ticket QR al instante.",
+  appleWebApp: {
+    capable: true,
+    title: "Toke",
+    statusBarStyle: "black-translucent",
+  },
   alternates: {
     canonical: "/",
   },
@@ -88,6 +94,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(appJsonLd) }}
         />
+        <PwaRegistrar />
         <TokeSplash />
         {children}
       </body>

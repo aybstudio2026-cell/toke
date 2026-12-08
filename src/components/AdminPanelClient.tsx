@@ -61,6 +61,7 @@ export default function AdminPanelClient({
   const [auth, setAuth] = useState<
     "checking" | "unauthenticated" | "unauthorized" | "authorized"
   >("checking");
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [date, setDate] = useState<string>("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [pendingOnly, setPendingOnly] = useState(false);
@@ -180,6 +181,7 @@ export default function AdminPanelClient({
       .then((res) => {
         if (!active) return;
         setAuth(res.status);
+        setUserRole(res.role);
         setDate(getTodayPeru());
       })
       .catch(() => {
@@ -643,6 +645,7 @@ export default function AdminPanelClient({
       slug={complex.slug}
       complexName={complex.name}
       active="agenda"
+      userRole={userRole}
     >
       {/* Toast flotante descartable */}
       {msg && (

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   CalendarDays,
   Clock,
+  Download,
   ExternalLink,
   Layers,
   LogOut,
@@ -14,6 +15,7 @@ import {
   QrCode,
   Settings,
   Tag,
+  Users,
   Wallet,
 } from "lucide-react";
 import TokeLogoMark from "@/components/TokeLogoMark";
@@ -28,13 +30,20 @@ export type AdminActiveKey =
   | "qr"
   | "courts"
   | "prices"
+  | "team"
   | "settings";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
 
 interface Props {
   complexId?: string;
   slug: string;
   complexName: string;
   active: AdminActiveKey;
+  userRole?: string | null;
   children: React.ReactNode;
 }
 
@@ -45,6 +54,7 @@ export default function ComplexAdminShell({
   slug,
   complexName,
   active,
+  userRole,
   children,
 }: Props) {
   const router = useRouter();
@@ -53,6 +63,10 @@ export default function ComplexAdminShell({
   const [subStatus, setSubStatus] = useState<ComplexSubscriptionStatus | null>(
     null
   );
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+
+  const isStaffOnly = userRole === "STAFF";
 
   useEffect(() => {
     if (!complexId) return;
@@ -65,6 +79,24 @@ export default function ComplexAdminShell({
     };
   }, [complexId]);
 
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  async function handleInstallPwa() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const res = await installPrompt.userChoice;
+    if (res.outcome === "accepted") {
+      setInstallPrompt(null);
+    }
+  }
+
   const groups: {
     title: string;
     items: {
@@ -73,54 +105,80 @@ export default function ComplexAdminShell({
       label: string;
       icon: React.ReactNode;
     }[];
-  }[] = [
-    {
-      title: "OPERACIÓN",
-      items: [
+  }[] = isStaffOnly
+    ? [
         {
-          key: "agenda",
-          href: `/${slug}/panel`,
-          label: "Agenda del día",
-          icon: <CalendarDays className="w-4 h-4" />,
+          title: "OPERACIÓN",
+          items: [
+            {
+              key: "agenda",
+              href: `/${slug}/panel`,
+              label: "Agenda del día",
+              icon: <CalendarDays className="w-4 h-4" />,
+            },
+            {
+              key: "caja",
+              href: `/${slug}/caja`,
+              label: "Caja diaria",
+              icon: <Wallet className="w-4 h-4" />,
+            },
+          ],
+        },
+      ]
+    : [
+        {
+          title: "OPERACIÓN",
+          items: [
+            {
+              key: "agenda",
+              href: `/${slug}/panel`,
+              label: "Agenda del día",
+              icon: <CalendarDays className="w-4 h-4" />,
+            },
+            {
+              key: "caja",
+              href: `/${slug}/caja`,
+              label: "Caja diaria",
+              icon: <Wallet className="w-4 h-4" />,
+            },
+          ],
         },
         {
-          key: "caja",
-          href: `/${slug}/caja`,
-          label: "Caja diaria",
-          icon: <Wallet className="w-4 h-4" />,
+          title: "MI COMPLEJO",
+          items: [
+            {
+              key: "qr",
+              href: `/${slug}/config?tab=qr`,
+              label: "Mi QR & Cartel",
+              icon: <QrCode className="w-4 h-4" />,
+            },
+            {
+              key: "courts",
+              href: `/${slug}/config?tab=courts`,
+              label: "Canchas",
+              icon: <Layers className="w-4 h-4" />,
+            },
+            {
+              key: "prices",
+              href: `/${slug}/config?tab=prices`,
+              label: "Tarifas Día/Noche",
+              icon: <Tag className="w-4 h-4" />,
+            },
+            {
+              key: "team",
+              href: `/${slug}/config?tab=team`,
+              label: "Equipo / Encargados",
+              icon: <Users className="w-4 h-4" />,
+            },
+            {
+              key: "settings",
+              href: `/${slug}/config?tab=settings`,
+              label: "Datos & Pagos",
+              icon: <Settings className="w-4 h-4" />,
+            },
+          ],
         },
-      ],
-    },
-    {
-      title: "MI COMPLEJO",
-      items: [
-        {
-          key: "qr",
-          href: `/${slug}/config?tab=qr`,
-          label: "Mi QR & Cartel",
-          icon: <QrCode className="w-4 h-4" />,
-        },
-        {
-          key: "courts",
-          href: `/${slug}/config?tab=courts`,
-          label: "Canchas",
-          icon: <Layers className="w-4 h-4" />,
-        },
-        {
-          key: "prices",
-          href: `/${slug}/config?tab=prices`,
-          label: "Tarifas Día/Noche",
-          icon: <Tag className="w-4 h-4" />,
-        },
-        {
-          key: "settings",
-          href: `/${slug}/config?tab=settings`,
-          label: "Datos & Pagos",
-          icon: <Settings className="w-4 h-4" />,
-        },
-      ],
-    },
-  ];
+      ];
 
   const mobileTabs: {
     key: AdminActiveKey;
@@ -128,43 +186,60 @@ export default function ComplexAdminShell({
     label: string;
     icon: React.ReactNode;
     matchKeys: AdminActiveKey[];
-  }[] = [
-    {
-      key: "agenda",
-      href: `/${slug}/panel`,
-      label: "Agenda",
-      icon: <CalendarDays className="w-5 h-5" />,
-      matchKeys: ["agenda"],
-    },
-    {
-      key: "caja",
-      href: `/${slug}/caja`,
-      label: "Caja",
-      icon: <Wallet className="w-5 h-5" />,
-      matchKeys: ["caja"],
-    },
-    {
-      key: "qr",
-      href: `/${slug}/config?tab=qr`,
-      label: "Mi QR",
-      icon: <QrCode className="w-5 h-5" />,
-      matchKeys: ["qr"],
-    },
-    {
-      key: "courts",
-      href: `/${slug}/config?tab=courts`,
-      label: "Canchas",
-      icon: <Layers className="w-5 h-5" />,
-      matchKeys: ["courts", "prices"],
-    },
-    {
-      key: "settings",
-      href: `/${slug}/config?tab=settings`,
-      label: "Ajustes",
-      icon: <Settings className="w-5 h-5" />,
-      matchKeys: ["settings"],
-    },
-  ];
+  }[] = isStaffOnly
+    ? [
+        {
+          key: "agenda",
+          href: `/${slug}/panel`,
+          label: "Agenda",
+          icon: <CalendarDays className="w-5 h-5" />,
+          matchKeys: ["agenda"],
+        },
+        {
+          key: "caja",
+          href: `/${slug}/caja`,
+          label: "Caja",
+          icon: <Wallet className="w-5 h-5" />,
+          matchKeys: ["caja"],
+        },
+      ]
+    : [
+        {
+          key: "agenda",
+          href: `/${slug}/panel`,
+          label: "Agenda",
+          icon: <CalendarDays className="w-5 h-5" />,
+          matchKeys: ["agenda"],
+        },
+        {
+          key: "caja",
+          href: `/${slug}/caja`,
+          label: "Caja",
+          icon: <Wallet className="w-5 h-5" />,
+          matchKeys: ["caja"],
+        },
+        {
+          key: "qr",
+          href: `/${slug}/config?tab=qr`,
+          label: "Mi QR",
+          icon: <QrCode className="w-5 h-5" />,
+          matchKeys: ["qr"],
+        },
+        {
+          key: "courts",
+          href: `/${slug}/config?tab=courts`,
+          label: "Canchas",
+          icon: <Layers className="w-5 h-5" />,
+          matchKeys: ["courts", "prices"],
+        },
+        {
+          key: "settings",
+          href: `/${slug}/config?tab=settings`,
+          label: "Ajustes",
+          icon: <Settings className="w-5 h-5" />,
+          matchKeys: ["settings", "team"],
+        },
+      ];
 
   const supportHref = `${SUPPORT_WA}?text=${encodeURIComponent(
     `Hola A&B Studio, necesito ayuda con mi panel de Toke (${complexName}).`
@@ -201,13 +276,24 @@ export default function ComplexAdminShell({
                   {complexName}
                 </p>
                 <p className="text-[10px] font-mono text-[#a3e635] mt-0.5">
-                  TOKE PANEL
+                  {isStaffOnly ? "MODO ENCARGADO" : "TOKE PANEL"}
                 </p>
               </div>
             </div>
 
-            {/* Accesos rápidos móvil (objetivos táctiles >= 40px) */}
+            {/* Accesos rápidos móvil */}
             <div className="flex md:hidden items-center gap-1.5 shrink-0">
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={() => void handleInstallPwa()}
+                  aria-label="Instalar App Toke"
+                  className="px-2.5 h-10 rounded-xl bg-[#a3e635] text-[#071a12] text-[11px] font-black inline-flex items-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  App
+                </button>
+              )}
               <a
                 href={supportHref}
                 target="_blank"
@@ -271,6 +357,16 @@ export default function ComplexAdminShell({
 
         {/* Footer Sidebar desktop */}
         <div className="hidden md:flex flex-col gap-1.5 pt-4 border-t border-white/10">
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={() => void handleInstallPwa()}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black bg-[#a3e635] text-[#071a12] hover:brightness-95 transition"
+            >
+              <Download className="w-4 h-4" />
+              <span>Instalar App Toke</span>
+            </button>
+          )}
           <a
             href={supportHref}
             target="_blank"
@@ -304,8 +400,8 @@ export default function ComplexAdminShell({
         id="contenido-principal"
         className="flex-1 p-4 pb-24 sm:p-8 sm:pb-24 md:pb-8 max-w-6xl w-full mx-auto space-y-5"
       >
-        {/* Banner automático de estado de Piloto 15 días / Suscripción */}
-        {subStatus?.is_blocked && (
+        {/* Banner automático de estado de Piloto 15 días / Suscripción (solo para dueño/admin) */}
+        {!isStaffOnly && subStatus?.is_blocked && (
           <div className="rounded-2xl bg-rose-50 border-2 border-rose-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 text-xs text-rose-950">
               <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -334,7 +430,8 @@ export default function ComplexAdminShell({
           </div>
         )}
 
-        {subStatus &&
+        {!isStaffOnly &&
+          subStatus &&
           !subStatus.is_blocked &&
           subStatus.is_trial &&
           subStatus.days_left !== null && (
@@ -378,12 +475,16 @@ export default function ComplexAdminShell({
         {children}
       </main>
 
-      {/* Bottom Navigation fija en móvil (ergonomía con pulgar) */}
+      {/* Bottom Navigation fija en móvil (adaptada según rol) */}
       <nav
         aria-label="Menú inferior"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#071a12]/95 backdrop-blur-md border-t border-emerald-900 px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+        <div
+          className={`grid gap-1 max-w-md mx-auto ${
+            isStaffOnly ? "grid-cols-2" : "grid-cols-5"
+          }`}
+        >
           {mobileTabs.map((t) => {
             const isActive = t.matchKeys.includes(active);
             return (

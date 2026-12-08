@@ -28,6 +28,7 @@ export default function CashCloseClient({ complex }: Props) {
   const [auth, setAuth] = useState<
     "checking" | "unauthenticated" | "unauthorized" | "authorized"
   >("checking");
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [todayPeru, setTodayPeru] = useState("");
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -41,6 +42,7 @@ export default function CashCloseClient({ complex }: Props) {
       .then((res) => {
         if (!active) return;
         setAuth(res.status);
+        setUserRole(res.role);
         const t = getTodayPeru();
         setTodayPeru(t);
         setDate(t);
@@ -202,6 +204,7 @@ export default function CashCloseClient({ complex }: Props) {
       slug={complex.slug}
       complexName={complex.name}
       active="caja"
+      userRole={userRole}
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -252,15 +255,17 @@ export default function CashCloseClient({ complex }: Props) {
               onChange={(e) => setDate(e.target.value)}
               className="rounded-xl bg-white border border-[#dce5df] px-3 py-2 text-base sm:text-xs font-semibold text-[#071a12]"
             />
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={bookings.length === 0}
-              className="px-3.5 py-2.5 rounded-xl text-xs font-black btn-toke-primary disabled:opacity-40 inline-flex items-center gap-1.5"
-            >
-              <Download className="w-4 h-4" />
-              Exportar Excel
-            </button>
+            {userRole !== "STAFF" && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={bookings.length === 0}
+                className="px-3.5 py-2.5 rounded-xl text-xs font-black btn-toke-primary disabled:opacity-40 inline-flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" />
+                Exportar Excel
+              </button>
+            )}
           </div>
         </div>
 
