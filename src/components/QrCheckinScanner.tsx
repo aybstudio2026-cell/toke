@@ -8,6 +8,43 @@ interface Props {
   onScan: (decodedText: string) => void;
 }
 
+interface ScannerLike {
+  stop: () => Promise<void>;
+  clear: () => void;
+  isScanning?: boolean;
+}
+
+function safeStopScanner(inst: ScannerLike | null) {
+  if (!inst) return Promise.resolve();
+  try {
+    if (inst.isScanning === false) {
+      try {
+        inst.clear();
+      } catch {
+        // ignore
+      }
+      return Promise.resolve();
+    }
+    const maybePromise = inst.stop();
+    return Promise.resolve(maybePromise)
+      .catch(() => {})
+      .finally(() => {
+        try {
+          inst.clear();
+        } catch {
+          // ignore
+        }
+      });
+  } catch {
+    try {
+      inst.clear();
+    } catch {
+      // ignore
+    }
+    return Promise.resolve();
+  }
+}
+
 export default function QrCheckinScanner({ active, onScan }: Props) {
   const rawId = useId();
   const containerId = `toke-qr-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -27,11 +64,7 @@ export default function QrCheckinScanner({ active, onScan }: Props) {
 
     let cancelled = false;
     let scannedOnce = false;
-    let scannerInstance: {
-      stop: () => Promise<void>;
-      clear: () => void;
-      isScanning?: boolean;
-    } | null = null;
+    let scannerInstance: ScannerLike | null = null;
 
     async function startCamera() {
       setStatus("starting");
@@ -53,43 +86,65 @@ export default function QrCheckinScanner({ active, onScan }: Props) {
         const qr = new Html5Qrcode(containerId, { verbose: false });
         scannerInstance = qr;
 
-        await qr.start(
-          { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: { width: 220, height: 220 },
-            aspectRatio: 1,
-          },
-          (decodedText) => {
-            if (cancelled || scannedOnce) return;
-            scannedOnce = true;
-            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-              try {
-                navigator.vibrate(80);
-              } catch {
-                // ignore
-              }
-            }
-            qr.stop()
-              .catch(() => {})
-              .finally(() => {
-                try {
-                  qr.clear();
-                } catch {
-                  // ignore
-                }
-                onScanRef.current(decodedText);
-              });
-          },
-          () => {
-            // Frame sin QR detectado: comportamiento normal
-          }
-        );
+        const config = {
+          fps: 10,
+          qrbox: { width: 220, height: 220 },
+          aspectRatio: 1,
+        };
 
-        if (!cancelled) {
-          setStatus("scanning");
+        const handleSuccess = (decodedText: string) => {
+          if (cancelled || scannedOnce) return;
+          scannedOnce = true;
+          const inst = scannerInstance;
+          scannerInstance = null;
+
+          if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+            try {
+              navigator.vibrate(80);
+            } catch {
+              // ignore
+            }
+          }
+
+          void safeStopScanner(inst).finally(() => {
+            if (!cancelled) {
+              onScanRef.current(decodedText);
+            }
+          });
+        };
+
+        try {
+          await qr.start(
+            { facingMode: "environment" },
+            config,
+            handleSuccess,
+            () => {}
+          );
+        } catch (rearErr) {
+          const rMsg =
+            rearErr instanceof Error ? rearErr.message : String(rearErr || "");
+          if (/OverconstrainedError|NotFoundError/i.test(rMsg)) {
+            await qr.start(
+              { facingMode: "user" },
+              config,
+              handleSuccess,
+              () => {}
+            );
+          } else {
+            throw rearErr;
+          }
         }
+
+        if (cancelled) {
+          const inst = scannerInstance;
+          scannerInstance = null;
+          void safeStopScanner(inst);
+          return;
+        }
+
+        setStatus("scanning");
       } catch (err) {
+        scannerInstance = null;
         if (cancelled) return;
         const msg = err instanceof Error ? err.message : String(err || "");
         setStatus("error");
@@ -116,20 +171,9 @@ export default function QrCheckinScanner({ active, onScan }: Props) {
     return () => {
       cancelled = true;
       clearTimeout(t);
-      if (scannerInstance) {
-        const inst = scannerInstance;
-        scannerInstance = null;
-        inst
-          .stop()
-          .catch(() => {})
-          .finally(() => {
-            try {
-              inst.clear();
-            } catch {
-              // ignore
-            }
-          });
-      }
+      const inst = scannerInstance;
+      scannerInstance = null;
+      void safeStopScanner(inst);
     };
   }, [active, containerId, retryKey]);
 
