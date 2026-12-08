@@ -35,7 +35,13 @@ export default function TokeLoginPage() {
         });
 
       if (authErr || !authData.user) {
-        setError("Correo o contraseña incorrectos.");
+        if (authErr && /email not confirmed/i.test(authErr.message)) {
+          setError(
+            "Todavía no confirmas tu correo electrónico. Revisa tu bandeja de entrada (o Spam) y haz clic en Confirmar mi correo."
+          );
+        } else {
+          setError("Correo o contraseña incorrectos.");
+        }
         setLoading(false);
         return;
       }
@@ -68,7 +74,10 @@ export default function TokeLoginPage() {
       const { data: statusRows } = await toke.rpc("get_my_complex_status");
       const st = Array.isArray(statusRows) ? statusRows[0] : statusRows;
 
-      if (st?.complex_id && (!st.complex_active || !st.access_active)) {
+      if (
+        (st?.complex_id && (!st.complex_active || !st.access_active)) ||
+        (!st?.complex_id && Boolean(meta.complex_name))
+      ) {
         router.push("/pendiente");
         router.refresh();
         return;

@@ -31,6 +31,8 @@ export default function PendientePage() {
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [email, setEmail] = useState("");
+  const [fallbackComplex, setFallbackComplex] = useState("");
+  const [fallbackCity, setFallbackCity] = useState("");
   const [status, setStatus] = useState<PendingStatus | null>(null);
 
   const checkStatus = useCallback(async () => {
@@ -51,6 +53,8 @@ export default function PendientePage() {
       // Garantiza que exista el complejo pendiente si verificó desde otro dispositivo
       const meta = (user.user_metadata || {}) as Record<string, string>;
       if (meta.complex_name) {
+        setFallbackComplex(meta.complex_name);
+        setFallbackCity(meta.city || "");
         await supabase.rpc("register_pending_complex", {
           p_complex_name: meta.complex_name,
           p_city: meta.city || "Trujillo",
@@ -100,10 +104,12 @@ export default function PendientePage() {
     );
   }
 
-  const complexLabel = status?.complex_name || "mi complejo deportivo";
+  const complexLabel =
+    status?.complex_name || fallbackComplex || "mi complejo deportivo";
+  const cityLabel = status?.city || fallbackCity;
   const waHref = `${WA_BASE}?text=${encodeURIComponent(
     `Hola A&B Studio, ya verifiqué mi correo (${email}) para "${complexLabel}" (${
-      status?.city || "Perú"
+      cityLabel || "Perú"
     }) en Toke. Quedo atento para configurar mis canchas e iniciar los 15 días de prueba gratis.`
   )}`;
 
@@ -141,12 +147,10 @@ export default function PendientePage() {
               {complexLabel}
             </span>
           </div>
-          {status?.city && (
+          {cityLabel && (
             <div className="flex justify-between gap-2">
               <span className="text-slate-500">Ciudad</span>
-              <span className="font-semibold text-slate-700">
-                {status.city}
-              </span>
+              <span className="font-semibold text-slate-700">{cityLabel}</span>
             </div>
           )}
           <div className="flex justify-between gap-2">
