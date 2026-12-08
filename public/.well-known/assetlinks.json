@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "pe.abstudio.toke",
+      "sha256_cert_fingerprints": [
+        "51:1C:19:A2:71:81:11:DE:B3:55:FB:CE:34:95:4D:B2:5A:1C:B3:22:E4:18:EE:7F:3C:A5:FD:15:AE:62:C9:56"
+      ]
+    }
+  }
+]
