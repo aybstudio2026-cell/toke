@@ -55,6 +55,7 @@ export interface Complex {
   close_time: string;
   deposit_percentage: number;
   hold_minutes: number;
+  block_next_hour?: boolean;
   plan: "PILOTO" | "EMPRENDEDOR" | "BASE" | "COMPLEJO" | "PRO";
   is_active: boolean;
   trial_ends_at?: string | null;

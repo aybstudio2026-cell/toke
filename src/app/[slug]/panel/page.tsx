@@ -20,7 +20,7 @@ async function PanelContent({ params }: { params: Promise<{ slug: string }> }) {
   const { data: complexData } = await supabase
     .from("complexes")
     .select(
-      "id, slug, name, description, address, district, city, phone, logo_url, cover_url, yape_number, plin_number, yape_qr_url, open_time, close_time, deposit_percentage, hold_minutes, plan, is_active"
+      "id, slug, name, description, address, district, city, phone, logo_url, cover_url, yape_number, plin_number, yape_qr_url, open_time, close_time, deposit_percentage, hold_minutes, block_next_hour, plan, is_active"
     )
     .eq("slug", slug)
     .maybeSingle();

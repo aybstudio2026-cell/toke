@@ -142,6 +142,9 @@ export default function ComplexConfigClient({
     String(complex.deposit_percentage)
   );
   const [holdMins, setHoldMins] = useState(String(complex.hold_minutes));
+  const [blockNextHour, setBlockNextHour] = useState(
+    Boolean(complex.block_next_hour)
+  );
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
@@ -475,6 +478,7 @@ export default function ComplexConfigClient({
               ? 50
               : Math.min(100, Math.max(0, Number(depositPct) || 0)),
           hold_minutes: Math.min(60, Math.max(5, Number(holdMins) || 10)),
+          block_next_hour: blockNextHour,
         })
         .eq("id", complex.id);
 
@@ -1353,6 +1357,27 @@ export default function ComplexConfigClient({
                   </p>
                 </div>
               </div>
+
+              {/* Opción auto-gestionable: bloquear hora siguiente tras cada reserva */}
+              <label className="flex items-start gap-3 p-4 rounded-2xl bg-[#f4f7f4] border border-[#dce5df] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={blockNextHour}
+                  onChange={(e) => setBlockNextHour(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-xs font-extrabold text-[#071a12]">
+                    Dejar 1 hora libre bloqueada después de cada reserva
+                  </span>
+                  <span className="block text-[11px] text-slate-600 leading-relaxed">
+                    Si lo activas, cuando un grupo alquile por ejemplo de{" "}
+                    <strong>4:00 a 5:00 pm</strong>, la hora siguiente (
+                    <strong>5:00 a 6:00 pm</strong>) quedará bloqueada
+                    automáticamente para limpieza, descanso o salida sin atrasos.
+                  </span>
+                </span>
+              </label>
 
               {/* Logo propio del complejo */}
               <div className="p-4 rounded-2xl bg-[#f4f7f4] border border-[#dce5df] flex flex-wrap items-center gap-4">

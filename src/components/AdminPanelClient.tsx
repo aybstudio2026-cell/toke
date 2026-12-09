@@ -342,6 +342,25 @@ export default function AdminPanelClient({
     return items.sort((a, b) => a.live.priority - b.live.priority);
   }, [bookings, courts, getLiveMatchStatus]);
 
+  function isCellBuffered(courtId: string, start: string, end: string) {
+    if (!complex.block_next_hour) return false;
+    const sMin = timeToMinutes(start);
+    const eMin = timeToMinutes(end);
+    return bookings.some((b) => {
+      if (b.court_id !== courtId) return false;
+      if (
+        b.status === "CANCELLED" ||
+        b.status === "NO_SHOW" ||
+        isExpiredHold(b)
+      ) {
+        return false;
+      }
+      const bs = timeToMinutes(b.start_time);
+      const be = timeToMinutes(b.end_time);
+      return bs < eMin + 60 && be + 60 > sMin;
+    });
+  }
+
   function findBookingForCell(courtId: string, start: string, end: string) {
     const sMin = timeToMinutes(start);
     const eMin = timeToMinutes(end);
@@ -996,6 +1015,26 @@ export default function AdminPanelClient({
                           slot.end
                         );
                         if (!b) {
+                          const buffered = isCellBuffered(
+                            court.id,
+                            slot.start,
+                            slot.end
+                          );
+                          if (buffered) {
+                            return (
+                              <td
+                                key={court.id}
+                                className="p-1.5 border-r border-slate-100 last:border-r-0"
+                              >
+                                <div
+                                  title="Pausa automática de 1h entre reservas (configurable en Datos & Pagos)"
+                                  className="w-full py-2 px-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 text-[11px] text-amber-800/80 font-semibold text-center"
+                                >
+                                  Pausa auto (1h)
+                                </div>
+                              </td>
+                            );
+                          }
                           return (
                             <td
                               key={court.id}

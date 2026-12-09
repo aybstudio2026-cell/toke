@@ -162,6 +162,19 @@ export default function PublicBookingClient({
     });
   }
 
+  function isSlotBuffered(courtId: string, slotStart: string, slotEnd: string) {
+    if (!complex.block_next_hour) return false;
+    const sMin = timeToMinutes(slotStart);
+    const eMin = timeToMinutes(slotEnd);
+    return busySlots.some((b) => {
+      if (b.court_id !== courtId) return false;
+      const bs = timeToMinutes(b.start_time);
+      const be = timeToMinutes(b.end_time);
+      // Coincide con la ventana de 60 min de pausa alrededor de una reserva activa
+      return bs < eMin + 60 && be + 60 > sMin;
+    });
+  }
+
   function isSlotPast(slotStart: string) {
     if (!todayPeru || selectedDate !== todayPeru) return false;
     return timeToMinutes(slotStart) <= nowMinutesPeru;
@@ -174,7 +187,11 @@ export default function PublicBookingClient({
     for (const s of hourSlots) {
       const p = resolveSlotPrice(court, selectedDate, s.start, priceRules);
       if (p < minPrice) minPrice = p;
-      if (!isSlotOccupied(court.id, s.start, s.end) && !isSlotPast(s.start)) {
+      if (
+        !isSlotOccupied(court.id, s.start, s.end) &&
+        !isSlotBuffered(court.id, s.start, s.end) &&
+        !isSlotPast(s.start)
+      ) {
         freeCount++;
       }
     }
@@ -288,8 +305,9 @@ export default function PublicBookingClient({
     slot: { start: string; end: string; hour: number }
   ) {
     const occupied = isSlotOccupied(court.id, slot.start, slot.end);
+    const buffered = !occupied && isSlotBuffered(court.id, slot.start, slot.end);
     const past = isSlotPast(slot.start);
-    const disabled = occupied || past || !selectedDate;
+    const disabled = occupied || buffered || past || !selectedDate;
     const isSelected = selectedHours.includes(slot.hour);
     const price = selectedDate
       ? resolveSlotPrice(court, selectedDate, slot.start, priceRules)
@@ -304,6 +322,8 @@ export default function PublicBookingClient({
         className={`p-2.5 rounded-xl border text-center transition ${
           isSelected
             ? "bg-[#071a12] text-[#a3e635] border-[#071a12] font-black shadow-md"
+            : buffered
+            ? "bg-amber-50/70 border-amber-200/80 text-amber-700/80 cursor-not-allowed"
             : disabled
             ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed line-through"
             : "bg-white border-[#dce5df] text-[#071a12] hover:border-emerald-600 hover:bg-emerald-50/50"
@@ -316,12 +336,20 @@ export default function PublicBookingClient({
           className={`text-[11px] font-mono mt-1 ${
             isSelected
               ? "text-white font-bold"
+              : buffered
+              ? "text-amber-700 font-semibold"
               : disabled
               ? "text-slate-400"
               : "text-emerald-700 font-semibold"
           }`}
         >
-          {occupied ? "Ocupado" : past ? "Pasó" : formatSoles(price)}
+          {occupied
+            ? "Ocupado"
+            : buffered
+            ? "Pausa"
+            : past
+            ? "Pasó"
+            : formatSoles(price)}
         </p>
       </button>
     );
