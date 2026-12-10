@@ -25,7 +25,10 @@ export default function TokeLoginPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [sendingReset, setSendingReset] = useState(false);
-  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [resetMsg, setResetMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
 
   async function handleSendReset(e: React.FormEvent) {
     e.preventDefault();
@@ -40,8 +43,11 @@ export default function TokeLoginPage() {
         });
       setResetMsg(
         rErr
-          ? "Espera 1 minuto e inténtalo nuevamente."
-          : "Si ese correo está registrado, te enviamos un enlace para cambiar tu contraseña."
+          ? { type: "err", text: "Espera 1 minuto e inténtalo nuevamente." }
+          : {
+              type: "ok",
+              text: "Si ese correo está registrado, te enviamos un enlace para cambiar tu contraseña.",
+            }
       );
     } finally {
       setSendingReset(false);
@@ -351,8 +357,15 @@ export default function TokeLoginPage() {
             />
           </div>
           {resetMsg && (
-            <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-              {resetMsg}
+            <p
+              role={resetMsg.type === "err" ? "alert" : "status"}
+              className={`text-xs rounded-xl px-3 py-2 border ${
+                resetMsg.type === "err"
+                  ? "text-rose-700 bg-rose-50 border-rose-200"
+                  : "text-emerald-800 bg-emerald-50 border-emerald-200"
+              }`}
+            >
+              {resetMsg.text}
             </p>
           )}
           <button

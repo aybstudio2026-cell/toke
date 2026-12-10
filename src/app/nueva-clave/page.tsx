@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
@@ -15,6 +15,13 @@ export default function NuevaClavePage() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,13 +43,22 @@ export default function NuevaClavePage() {
         password,
       });
       if (upErr) {
-        setError(
-          "El enlace venció o ya fue usado. Solicita uno nuevo desde Iniciar sesión."
-        );
+        const msg = upErr.message || "";
+        if (/same_password|different from the old/i.test(msg)) {
+          setError(
+            "La nueva contraseña debe ser diferente a tu contraseña anterior."
+          );
+        } else if (/weak|length|character/i.test(msg)) {
+          setError("Elige una contraseña más segura (mínimo 6 caracteres).");
+        } else {
+          setError(
+            "El enlace venció o ya fue usado. Solicita uno nuevo desde Iniciar sesión."
+          );
+        }
         return;
       }
       setDone(true);
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         router.replace("/login");
       }, 1800);
     } catch {

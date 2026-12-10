@@ -67,7 +67,7 @@ export default function AdminPanelClient({
   const [pendingOnly, setPendingOnly] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [vouchers, setVouchers] = useState<PaymentVoucher[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
@@ -504,7 +504,7 @@ export default function AdminPanelClient({
         });
 
         if (error) {
-          if (weeksCount === 1) throw error;
+          if (weeksCount === 1) throw new Error(error.message || "Error al registrar reserva");
           skipped++;
         } else {
           created++;
@@ -525,7 +525,12 @@ export default function AdminPanelClient({
       });
       await loadDay();
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : "";
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+          ? String((err as { message?: unknown }).message ?? "")
+          : "";
       setMsg({
         type: "err",
         text: /pausa/i.test(errMsg)

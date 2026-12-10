@@ -183,6 +183,7 @@ export default function ComplexConfigClient({
   const [deleteRuleTarget, setDeleteRuleTarget] = useState<PriceRule | null>(
     null
   );
+  const [deletingRule, setDeletingRule] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -619,7 +620,14 @@ export default function ComplexConfigClient({
 
   async function handleSaveRule(e: React.FormEvent) {
     e.preventDefault();
-    if (savingRule || !rName.trim() || rDays.length === 0) return;
+    if (savingRule || !rName.trim()) return;
+    if (rDays.length === 0) {
+      setMsg({
+        type: "err",
+        text: "Selecciona al menos un día de la semana para la tarifa.",
+      });
+      return;
+    }
     setSavingRule(true);
     setMsg(null);
     try {
@@ -666,7 +674,8 @@ export default function ComplexConfigClient({
   }
 
   async function handleConfirmDeleteRule() {
-    if (!deleteRuleTarget) return;
+    if (!deleteRuleTarget || deletingRule) return;
+    setDeletingRule(true);
     try {
       const { error } = await getTokeBrowserClient()
         .from("price_rules")
@@ -678,6 +687,8 @@ export default function ComplexConfigClient({
       await reloadCatalog();
     } catch {
       setMsg({ type: "err", text: "No se pudo eliminar la tarifa." });
+    } finally {
+      setDeletingRule(false);
     }
   }
 
@@ -1913,7 +1924,10 @@ export default function ComplexConfigClient({
       {/* Modal Confirmar Eliminar Tarifa */}
       <TokeModal
         open={Boolean(deleteRuleTarget)}
-        onClose={() => setDeleteRuleTarget(null)}
+        onClose={() => {
+          if (!deletingRule) setDeleteRuleTarget(null);
+        }}
+        busy={deletingRule}
         title="¿Eliminar esta tarifa?"
         subtitle={deleteRuleTarget?.name}
         maxWidthClass="max-w-sm"
@@ -1921,17 +1935,19 @@ export default function ComplexConfigClient({
         <div className="flex gap-2">
           <button
             type="button"
+            disabled={deletingRule}
             onClick={() => setDeleteRuleTarget(null)}
-            className="flex-1 py-2.5 rounded-xl text-xs font-semibold btn-toke-secondary"
+            className="flex-1 py-2.5 rounded-xl text-xs font-semibold btn-toke-secondary disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             type="button"
+            disabled={deletingRule}
             onClick={handleConfirmDeleteRule}
-            className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white"
+            className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
           >
-            Sí, eliminar
+            {deletingRule ? "Eliminando..." : "Sí, eliminar"}
           </button>
         </div>
       </TokeModal>

@@ -25,26 +25,53 @@ function AuthCallbackContent() {
         const tokenHash = searchParams.get("token_hash");
         const type = searchParams.get("type");
         const nextPath = searchParams.get("next");
-        const hashHasRecovery =
-          typeof window !== "undefined" &&
-          window.location.hash.includes("type=recovery");
+        const hashStr =
+          typeof window !== "undefined" ? window.location.hash : "";
+        const hashHasRecovery = hashStr.includes("type=recovery");
+        const urlError =
+          searchParams.get("error") ||
+          searchParams.get("error_code") ||
+          (hashStr.includes("error=") ? "hash_error" : null);
         const isRecovery =
           type === "recovery" ||
           nextPath === "/nueva-clave" ||
           hashHasRecovery;
 
+        if (urlError) {
+          if (active) {
+            setState("error");
+            setDetail(
+              isRecovery
+                ? "El enlace de recuperación venció o ya fue utilizado. Solicita uno nuevo desde Iniciar sesión."
+                : "El enlace de verificación venció o ya fue utilizado. Intenta iniciar sesión o solicita uno nuevo."
+            );
+          }
+          return;
+        }
+
         if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) {
-            if (active) {
-              setState(isRecovery ? "error" : "verified_login");
-              setDetail(
-                isRecovery
-                  ? "El enlace de recuperación venció o se abrió en otro navegador. Solicita uno nuevo desde Iniciar sesión."
-                  : "¡Tu correo fue verificado! Inicia sesión con tu correo y contraseña para continuar."
-              );
+          // Si detectSessionInUrl ya consumió el code automáticamente, evitar doble exchange
+          const {
+            data: { user: existingUser },
+          } = await supabase.auth.getUser();
+          if (!existingUser) {
+            const { error } = await supabase.auth.exchangeCodeForSession(code);
+            if (error) {
+              const {
+                data: { user: retryUser },
+              } = await supabase.auth.getUser();
+              if (!retryUser) {
+                if (active) {
+                  setState(isRecovery ? "error" : "verified_login");
+                  setDetail(
+                    isRecovery
+                      ? "El enlace de recuperación venció o se abrió en otro navegador. Solicita uno nuevo desde Iniciar sesión."
+                      : "¡Tu correo fue verificado! Inicia sesión con tu correo y contraseña para continuar."
+                  );
+                }
+                return;
+              }
             }
-            return;
           }
         } else if (tokenHash && type) {
           const { error } = await supabase.auth.verifyOtp({
