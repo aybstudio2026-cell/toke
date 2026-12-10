@@ -623,7 +623,7 @@ export default function TokeLandingClient() {
                   }`}
                 >
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-extrabold text-lg">{pl.name}</h3>
                       <span
                         className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full ${

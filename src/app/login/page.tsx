@@ -36,7 +36,7 @@ export default function TokeLoginPage() {
     try {
       const { error: rErr } =
         await getTokeBrowserClient().auth.resetPasswordForEmail(target, {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?next=/nueva-clave`,
         });
       setResetMsg(
         rErr

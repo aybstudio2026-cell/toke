@@ -524,10 +524,13 @@ export default function AdminPanelClient({
             : `Reserva manual confirmada (${mPayMethod}).`,
       });
       await loadDay();
-    } catch {
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "";
       setMsg({
         type: "err",
-        text: "Ese horario ya está ocupado o tiene datos inválidos. Revisa la cancha y las horas.",
+        text: /pausa/i.test(errMsg)
+          ? "Esa hora está en pausa automática de 1h entre reservas (puedes desactivarlo en Datos & Pagos)."
+          : "Ese horario ya está ocupado o tiene datos inválidos. Revisa la cancha y las horas.",
       });
     } finally {
       setSavingManual(false);
@@ -815,6 +818,7 @@ export default function AdminPanelClient({
 
           <input
             type="date"
+            aria-label="Seleccionar fecha de la agenda"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             className="flex-1 min-w-[140px] sm:flex-none rounded-xl bg-[#f4f7f4] border border-transparent focus:border-emerald-500 px-3 h-9 text-base sm:text-xs font-semibold text-[#071a12]"
@@ -1096,7 +1100,7 @@ export default function AdminPanelClient({
                                       live.kind === "overdue"
                                         ? "bg-rose-600 text-white"
                                         : live.kind === "ending"
-                                        ? "bg-amber-500 text-white"
+                                        ? "bg-amber-400 text-[#071a12]"
                                         : "bg-[#071a12] text-[#a3e635]"
                                     }`}
                                   >
@@ -1120,6 +1124,11 @@ export default function AdminPanelClient({
                 </tbody>
               </table>
             </div>
+          </div>
+        ) : loading ? (
+          <div className="toke-card rounded-3xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+            <RefreshCw className="w-4 h-4 animate-spin text-emerald-700" />
+            Cargando agenda del día...
           </div>
         ) : visibleBookings.length === 0 ? (
           <div className="toke-card rounded-3xl p-10 text-center space-y-2">
@@ -1776,19 +1785,24 @@ export default function AdminPanelClient({
               </div>
 
               {(checkinMatch.status === "HOLD" ||
-                checkinMatch.status === "PENDING_REVIEW") && (
-                <button
-                  type="button"
-                  disabled={busyId === checkinMatch.id}
-                  onClick={async () => {
-                    await handleConfirmBooking(checkinMatch);
-                    setCheckinOpen(false);
-                  }}
-                  className="w-full py-2.5 rounded-xl text-xs font-black btn-toke-primary disabled:opacity-50"
-                >
-                  Confirmar Yape y dar pase
-                </button>
-              )}
+                checkinMatch.status === "PENDING_REVIEW") &&
+                (isExpiredHold(checkinMatch) ? (
+                  <div className="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-rose-900 font-bold text-center">
+                    Bloqueo vencido sin captura — NO autorizar ingreso
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busyId === checkinMatch.id}
+                    onClick={async () => {
+                      await handleConfirmBooking(checkinMatch);
+                      setCheckinOpen(false);
+                    }}
+                    className="w-full py-2.5 rounded-xl text-xs font-black btn-toke-primary disabled:opacity-50"
+                  >
+                    Confirmar Yape y dar pase
+                  </button>
+                ))}
 
               {checkinMatch.status === "CONFIRMED" &&
                 Number(checkinMatch.balance_due) > 0 && (

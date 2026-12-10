@@ -50,9 +50,9 @@ export default function PendientePage() {
 
       setEmail(user.email || "");
 
-      // Garantiza que exista el complejo pendiente si verificó desde otro dispositivo
+      // Garantiza que exista el complejo pendiente solo si es registro de dueño (no empleado STAFF)
       const meta = (user.user_metadata || {}) as Record<string, string>;
-      if (meta.complex_name) {
+      if (meta.complex_name && !meta.staff_invite_token) {
         setFallbackComplex(meta.complex_name);
         setFallbackCity(meta.city || "");
         await supabase.rpc("register_pending_complex", {

@@ -94,6 +94,15 @@ export default function PublicBookingClient({
     };
   }, [complex.id]);
 
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) setModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [modalOpen, submitting]);
+
   const dateOptions = useMemo(() => {
     if (!todayPeru) return [];
     return Array.from({ length: 7 }, (_, i) => addDaysYmd(todayPeru, i));
@@ -515,21 +524,23 @@ export default function PublicBookingClient({
                     }}
                     className="group text-left bg-white rounded-3xl border border-[#dce5df] hover:border-emerald-500 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col"
                   >
-                    {/* Figura VERTICAL del campo sobre fondo suave claro */}
-                    <div className="p-5 pb-3 bg-slate-50 border-b border-slate-100 relative flex justify-center">
+                    {/* Figura VERTICAL del campo con badges arriba sin solapar */}
+                    <div className="p-4 pb-3 bg-slate-50 border-b border-slate-100 flex flex-col items-center gap-3">
+                      <div className="w-full flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold bg-[#071a12] text-white px-2.5 py-1 rounded-full">
+                          {SPORT_LABELS[court.sport_type]}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full">
+                          Desde {formatSoles(minPrice)}/h
+                        </span>
+                      </div>
                       <CourtIllustration
                         sportType={court.sport_type}
                         surfaceType={court.surface_type}
                         lengthM={court.length_m}
                         widthM={court.width_m}
-                        className="w-36 h-56 rounded-2xl shadow-md transition-transform duration-200 group-hover:scale-[1.03]"
+                        className="w-36 h-52 rounded-2xl shadow-md transition-transform duration-200 group-hover:scale-[1.03]"
                       />
-                      <span className="absolute top-3 left-3 text-[11px] font-bold bg-[#071a12]/90 text-white px-2.5 py-1 rounded-full">
-                        {SPORT_LABELS[court.sport_type]}
-                      </span>
-                      <span className="absolute top-3 right-3 text-[11px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full">
-                        Desde {formatSoles(minPrice)}/h
-                      </span>
                     </div>
 
                     <div className="p-4 flex-1 flex flex-col justify-between gap-3">
@@ -671,11 +682,11 @@ export default function PublicBookingClient({
                       }`}
                     >
                       <p
-                        className={`text-[10px] font-mono uppercase font-bold ${
+                        className={`text-[10px] font-mono uppercase font-bold min-h-[14px] ${
                           active ? "text-[#a3e635]" : "text-emerald-700"
                         }`}
                       >
-                        {idx === 0 ? "Hoy" : idx === 1 ? "Mañana" : ""}
+                        {idx === 0 ? "Hoy" : idx === 1 ? "Mañana" : "Próx."}
                       </p>
                       <p className="text-xs font-bold capitalize">
                         {formatYmdShort(ymd)}
@@ -778,7 +789,7 @@ export default function PublicBookingClient({
           }}
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white border border-[#dce5df] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 space-y-4 shadow-2xl">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white border border-[#dce5df] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div>
                 <h2

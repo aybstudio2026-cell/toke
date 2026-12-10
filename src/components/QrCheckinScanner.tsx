@@ -122,7 +122,9 @@ export default function QrCheckinScanner({ active, onScan }: Props) {
           );
         } catch (rearErr) {
           const rMsg =
-            rearErr instanceof Error ? rearErr.message : String(rearErr || "");
+            rearErr instanceof Error
+              ? `${rearErr.name} ${rearErr.message}`
+              : String(rearErr || "");
           if (/OverconstrainedError|NotFoundError/i.test(rMsg)) {
             await qr.start(
               { facingMode: "user" },
@@ -146,7 +148,10 @@ export default function QrCheckinScanner({ active, onScan }: Props) {
       } catch (err) {
         scannerInstance = null;
         if (cancelled) return;
-        const msg = err instanceof Error ? err.message : String(err || "");
+        const msg =
+          err instanceof Error
+            ? `${err.name} ${err.message}`
+            : String(err || "");
         setStatus("error");
         if (/NotAllowedError|Permission/i.test(msg)) {
           setErrorMsg(

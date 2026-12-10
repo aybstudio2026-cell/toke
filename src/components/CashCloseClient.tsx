@@ -260,6 +260,7 @@ export default function CashCloseClient({ complex }: Props) {
             </div>
             <input
               type="date"
+              aria-label="Seleccionar fecha de caja"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-xl bg-white border border-[#dce5df] px-3 py-2 text-base sm:text-xs font-semibold text-[#071a12]"

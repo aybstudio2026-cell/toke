@@ -926,6 +926,25 @@ export default function ComplexConfigClient({
               </button>
             </div>
 
+            {courts.length === 0 ? (
+              <div className="toke-card rounded-3xl p-8 text-center space-y-3">
+                <p className="text-sm font-extrabold text-[#071a12]">
+                  Aún no tienes canchas creadas
+                </p>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  Agrega tu primera cancha de grass sintético o losa para que
+                  tus clientes puedan verla y reservar desde tu QR.
+                </p>
+                <button
+                  type="button"
+                  onClick={openNewCourt}
+                  className="px-4 py-2.5 rounded-xl text-xs font-black btn-toke-primary inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  Crear primera cancha
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {courts.map((c) => (
                 <div
@@ -993,6 +1012,7 @@ export default function ComplexConfigClient({
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -1024,6 +1044,25 @@ export default function ComplexConfigClient({
               horario.
             </p>
 
+            {rules.length === 0 ? (
+              <div className="toke-card rounded-3xl p-8 text-center space-y-3">
+                <p className="text-sm font-extrabold text-[#071a12]">
+                  Aún no tienes tarifas configuradas
+                </p>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  Crea tus precios de día y noche (con luz LED) para que Toke
+                  calcule automáticamente el total y la seña de cada reserva.
+                </p>
+                <button
+                  type="button"
+                  onClick={openNewRule}
+                  className="px-4 py-2.5 rounded-xl text-xs font-black btn-toke-primary inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  Crear primera tarifa
+                </button>
+              </div>
+            ) : (
             <div className="space-y-2.5">
               {rules.map((r) => {
                 const court = courts.find((c) => c.id === r.court_id);
@@ -1072,6 +1111,7 @@ export default function ComplexConfigClient({
                 );
               })}
             </div>
+            )}
           </div>
         )}
 
@@ -1657,7 +1697,7 @@ export default function ComplexConfigClient({
               })}
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Inicio
@@ -1666,7 +1706,7 @@ export default function ComplexConfigClient({
                 type="time"
                 value={rStart}
                 onChange={(e) => setRStart(e.target.value)}
-                className="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900"
+                className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900"
               />
             </div>
             <div>
@@ -1677,10 +1717,10 @@ export default function ComplexConfigClient({
                 type="time"
                 value={rEnd}
                 onChange={(e) => setREnd(e.target.value)}
-                className="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900"
+                className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900"
               />
             </div>
-            <div>
+            <div className="col-span-2 sm:col-span-1">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 S/ por hora
               </label>
@@ -1690,7 +1730,7 @@ export default function ComplexConfigClient({
                 required
                 value={rPrice}
                 onChange={(e) => setRPrice(e.target.value)}
-                className="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900"
+                className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900"
               />
             </div>
           </div>
@@ -1728,7 +1768,7 @@ export default function ComplexConfigClient({
             onClick={() =>
               toggleCourtTarget && void handleToggleCourt(toggleCourtTarget)
             }
-            className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white disabled:opacity-50"
+            className="flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-500 text-[#071a12] disabled:opacity-50"
           >
             {togglingCourt ? "Ocultando..." : "Sí, ocultar cancha"}
           </button>

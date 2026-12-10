@@ -24,15 +24,24 @@ function AuthCallbackContent() {
         const code = searchParams.get("code");
         const tokenHash = searchParams.get("token_hash");
         const type = searchParams.get("type");
+        const nextPath = searchParams.get("next");
+        const hashHasRecovery =
+          typeof window !== "undefined" &&
+          window.location.hash.includes("type=recovery");
+        const isRecovery =
+          type === "recovery" ||
+          nextPath === "/nueva-clave" ||
+          hashHasRecovery;
 
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
-            // Suele ocurrir si el usuario abrió el enlace en otro navegador/celular
             if (active) {
-              setState("verified_login");
+              setState(isRecovery ? "error" : "verified_login");
               setDetail(
-                "¡Tu correo fue verificado! Inicia sesión con tu correo y contraseña para continuar."
+                isRecovery
+                  ? "El enlace de recuperación venció o se abrió en otro navegador. Solicita uno nuevo desde Iniciar sesión."
+                  : "¡Tu correo fue verificado! Inicia sesión con tu correo y contraseña para continuar."
               );
             }
             return;
@@ -44,9 +53,9 @@ function AuthCallbackContent() {
           });
           if (error) {
             if (active) {
-              setState("verified_login");
+              setState("error");
               setDetail(
-                "¡Correo confirmado! Inicia sesión para ingresar a tu cuenta de Toke."
+                "El enlace venció o ya fue utilizado. Intenta iniciar sesión o solicita uno nuevo."
               );
             }
             return;
@@ -59,11 +68,18 @@ function AuthCallbackContent() {
 
         if (!user) {
           if (active) {
-            setState("verified_login");
+            setState(isRecovery ? "error" : "verified_login");
             setDetail(
-              "¡Tu correo está confirmado! Inicia sesión con tu contraseña para continuar."
+              isRecovery
+                ? "El enlace de recuperación ya no es válido. Solicita uno nuevo desde Iniciar sesión."
+                : "¡Tu correo está confirmado! Inicia sesión con tu contraseña para continuar."
             );
           }
+          return;
+        }
+
+        if (isRecovery) {
+          router.replace("/nueva-clave");
           return;
         }
 
